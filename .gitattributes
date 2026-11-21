@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Git LFS (2026-11-22): new large binaries only; files committed before this stay as normal blobs
+05_md_size_energy/traj/*.extxyz filter=lfs diff=lfs merge=lfs -text
+05_md_size_energy/results/*.npz filter=lfs diff=lfs merge=lfs -text
+05_md_size_energy/*.mp4 filter=lfs diff=lfs merge=lfs -text
+06_d1_check/*.extxyz filter=lfs diff=lfs merge=lfs -text

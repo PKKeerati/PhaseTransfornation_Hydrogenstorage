@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Phase Transformation Overview</title>
+<!--CSS-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(() => {
+  const {html, Nav, meta} = PT;
+  const LABEL = {done: 'done', open: 'in progress', todo: 'to do'};
+  const pill = (s) => html`<span class=${'pill ' + s}>${LABEL[s] || s}</span>`;
+  const TAB = ['--c8', '--c7', '--c6', '--c2', '--c3', '--c4'];
+
+  function App() {
+    return html`<div class="wrap">
+      <${Nav} here="./"/>
+      <header>
+        <h1>Phase transformation and nucleation in Mg / MgH₂</h1>
+        <p class="lead">A collaboration between computational chemistry (Keerati: MLIP and MD) and applied mathematics (Nalinpat: graphs, topology). The question: from atom-by-atom MD trajectories, find which atoms are in which phase, and when and where a nucleus of MgH₂ first appears and survives.</p>
+        <div class="facts"><span><b>${meta.folders.filter((f) => f[2] === 'done').length} / ${meta.folders.length}</b> analyses done</span>
+          <span>Parent project: <b>Hydrogen_Storage-</b> (MACE fine-tuning for MgH₂)</span><span>Updated <b>${meta.built}</b></span></div>
+      </header>
+      <div class="card">
+        <h2>Key findings</h2>
+        <table class="txt"><tbody>${meta.findings.map((f, i) => html`<tr key=${i}><td><b>${f[0]}</b></td><td class="note">${f[1]}</td></tr>`)}</tbody></table>
+      </div>
+      <div class="grid3">${meta.pages.map((p) => html`<a key=${p[0]} href=${p[0]} style=${{textDecoration: 'none', color: 'inherit'}}>
+        <div class="card tab" style=${{height: '100%', boxSizing: 'border-box'}}><h2 style=${{color: 'var(--accent)'}}>${p[1]} →</h2><p class="note">${p[2]}</p></div></a>`)}</div>
+      <div class="card">
+        <h2>Analyses in this repository</h2>
+        <div class="grid3" style=${{marginTop: '8px'}}>${meta.folders.map((f, i) => html`<div key=${f[0]} class="card" style=${{borderLeft: `4px solid var(${TAB[i]})`}}>
+          <div style=${{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px'}}><h2><span class="big" style=${{fontSize: '18px', marginRight: '6px'}}>${f[0]}</span>${f[3]}</h2>${pill(f[2])}</div>
+          <p style=${{margin: '4px 0 6px', fontSize: '13px'}}>${f[4]}</p><code>${f[5]}</code></div>`)}</div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Next steps</h2>
+          <table class="txt"><tbody>${meta.next.map((n) => html`<tr key=${n[0]}><td><b>${n[0]}</b></td><td>${n[1]}</td><td>${pill(n[2])}</td></tr>`)}</tbody></table>
+        </div>
+        <div class="card">
+          <h2>LANTA snapshot (${meta.lanta.date})</h2>
+          <ul class="tight">${meta.lanta.lines.map((l, i) => html`<li key=${i}>${l}</li>`)}</ul>
+        </div>
+      </div>
+      <footer>Built ${meta.built} from the local repository. Edit <code>dashboard/build_index.py</code> to update this page.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

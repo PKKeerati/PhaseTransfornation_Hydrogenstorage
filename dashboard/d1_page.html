@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>D1 Trajectory Viewer</title>
+<!--CSS-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.0/3Dmol-min.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading the trajectory…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(async () => {
+  const {useState, useEffect, useRef} = React;
+  const {html, css, col, Nav, Chart, smooth, decode, meta, drawBox, drawAtoms, hWhite} = PT;
+  const [POS, A] = await Promise.all([decode('pos', Int16Array), decode('props', Uint8Array)]);
+  const nMg = meta.nMg, nA = meta.nMg + meta.nH, F = meta.F, t = meta.t, S = meta.series;
+  const BAND = [245, 300];
+  // per-atom colour categories (rows of A: 0 SOAP class, 1 H count, 2 CNA, 3 trans H-Mg-H pairs)
+  const MODES = {
+    element: {label: 'Element', row: -1},
+    soap: {label: 'SOAP label', row: 0, cats: [['hcp', '--c7'], ['rutile', '--c3'], ['other', '--neutral']],
+           note: '01 rule: 5-frame mean of the SOAP distances; hcp / rutile if the nearer one is < 600, else other.'},
+    cna: {label: 'CNA', row: 2, cats: [['other', '--neutral'], ['hcp', '--c7'], ['fcc', '--c1'], ['bcc', '--c6']],
+          note: 'Common-neighbour analysis of the Mg sublattice, cutoff 3.9 Å, single frame.'},
+    cn: {label: 'H count', row: 1, cats: [['0', '--c8'], ['1', '--c7'], ['2', '--c6'], ['3', '--c5'], ['4', '--c1'], ['5', '--c3'], ['≥6', '--c4']],
+         note: 'H atoms within 2.6 Å of each Mg (first minimum of g_MgH). Rutile MgH₂: 6; hcp Mg: 0.'},
+    oct: {label: 'Octahedral test', row: 3, cats: [['0', '--neutral'], ['1', '--c5'], ['2', '--c1'], ['≥3', '--c3']],
+          note: 'Number of H–Mg–H pairs with angle ≥ 160° among H within 2.6 Å. Perfect rutile MgH₆: 3.'},
+  };
+  const val = (f, row, j) => A[(f * 4 + row) * nMg + j];
+
+  function Viewer({f, mode, showH}) {
+    const box = useRef(null), v = useRef(null), first = useRef(true);
+    const [theme, setTheme] = useState(0);
+    useEffect(() => { const h = () => setTheme((x) => x + 1); window.addEventListener('pt-theme', h); return () => window.removeEventListener('pt-theme', h); }, []);
+    useEffect(() => { v.current = $3Dmol.createViewer(box.current, {backgroundColor: css('--viewer-bg')}); }, []);
+    useEffect(() => {
+      const V = v.current; if (!V) return;
+      V.setBackgroundColor(css('--viewer-bg'));
+      V.removeAllModels(); V.removeAllShapes();
+      const m = MODES[mode], cats = m.cats ? m.cats.map((c) => col(c[1])) : null, mgc = col('--mg'), hc = hWhite();
+      const atoms = [];
+      for (let a = 0; a < nA; a++) {
+        const isMg = a < nMg; if (!isMg && !showH) continue;
+        const o = (f * nA + a) * 3;
+        const c = !isMg ? hc : m.row < 0 ? mgc : cats[Math.min(cats.length - 1, val(f, m.row, a))];
+        atoms.push({elem: isMg ? 'Mg' : 'H', x: POS[o] / 100, y: POS[o + 1] / 100, z: POS[o + 2] / 100, col: c});
+      }
+      drawBox(V, meta.cells[f]); drawAtoms(V, atoms);
+      if (first.current) { V.zoomTo(); first.current = false; }
+      V.render();
+    }, [f, mode, showH, theme]);
+    return html`<div class="viewer"><div class="viewer-box" ref=${box}></div>
+      <div class="hud"><span class="chip">frame ${f}</span><span class="chip">${t[f].toFixed(0)} ps</span>
+        <span class="chip">${meta.cells[f].map((x) => x.toFixed(1)).join(' × ')} Å</span></div></div>`;
+  }
+
+  function App() {
+    const [f, setF] = useState(0), [mode, setMode] = useState('cna'), [showH, setShowH] = useState(false);
+    const [play, setPlay] = useState(false), [step, setStep] = useState(2), [pair, setPair] = useState('MgMg');
+    useEffect(() => { if (!play) return; const id = setInterval(() => setF((x) => (x + step) % F), 120); return () => clearInterval(id); }, [play, step]);
+    const seek = (x) => setF(Math.max(0, Math.min(F - 1, Math.round(x))));
+    const frac = (k) => smooth(S[k].map((v) => v / nMg), 9);
+    const m = MODES[mode];
+    const counts = m.cats ? m.cats.map((_, i) => { let n = 0; for (let j = 0; j < nMg; j++) if (Math.min(m.cats.length - 1, val(f, m.row, j)) === i) n++; return n; }) : null;
+    const R = meta.rdf, wins = Object.keys(R).filter((k) => k.startsWith(pair + '_'));
+    const winCol = ['--c8', '--c7', '--c6', '--c1', '--c3'];
+    return html`<div class="wrap">
+      <${Nav} here="d1"/>
+      <header>
+        <h1>D1: SOAP labels track H, not crystal structure</h1>
+        <p class="lead">The proposal's test trajectory, <code>soap.2.md.064</code>. The metal Mg is CNA-disordered until 165 ps, although SOAP calls 34 % of all Mg "hcp" from 100 ps. During 245–300 ps the hydride's octahedral order doubles while the metal slab loses hcp order.</p>
+        <div class="facts"><span><b>Mg₅₁₂H₅₁₂</b> (H/Mg = 1)</span><span><b>NequIP</b> MD, LAMMPS</span><span><b>650 K</b>, 1 bar, NPT aniso (Nosé–Hoover)</span>
+          <span><b>1 fs</b> step, <b>1 frame = 1 ps</b></span><span><b>${F}</b> frames</span><span>energies: MACE A3g4 re-scored</span></div>
+      </header>
+      <div class="grid2">
+        <div class="card">
+          <${Viewer} f=${f} mode=${mode} showH=${showH}/>
+          <div class="row"><span class="l">Colour Mg by</span>
+            <span class="seg" role="group" aria-label="Colour Mg by">${Object.entries(MODES).map(([k, o]) => html`<button key=${k} aria-pressed=${mode === k} onClick=${() => setMode(k)}>${o.label}</button>`)}</span>
+            <label><input type="checkbox" checked=${showH} onChange=${() => setShowH(!showH)}/> H atoms (white)</label></div>
+          <div class="play">
+            <button class="b" onClick=${() => setPlay(!play)} aria-label=${play ? 'Pause' : 'Play'}>${play ? '❚❚ Pause' : '▶ Play'}</button>
+            <input type="range" min="0" max=${F - 1} value=${f} onInput=${(e) => setF(+e.target.value)} aria-label="Frame"/>
+            <label>step <select value=${step} onChange=${(e) => setStep(+e.target.value)}>${[1, 2, 5, 10].map((s) => html`<option key=${s} value=${s}>${s} ps</option>`)}</select></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Frame ${f} · ${t[f].toFixed(0)} ps</h2>
+          <dl class="kv">
+            <dt>SOAP "hcp" / of which CNA crystalline</dt><dd>${S.n_soap_hcp[f]} / ${S.n_soap_hcp_cna_cryst[f]}</dd>
+            <dt>Metal Mg (≤ 1 H) / CNA hcp + fcc</dt><dd>${S.n_metal_cn_le1[f]} / ${S.n_metal_cna_hcp[f] + S.n_metal_cna_fcc[f]}</dd>
+            <dt>SOAP "rutile" / of which octahedral</dt><dd>${S.n_soap_rut[f]} / ${S.n_soap_rut_octa[f]}</dd>
+            <dt>Hydride Mg (≥ 4 H) / octahedral</dt><dd>${S.n_hydride_cn_ge4[f]} / ${S.n_hydride_octa[f]}</dd>
+            <dt>ΔE (MACE) / nematic S</dt><dd>${meta.dE[f] != null ? meta.dE[f].toFixed(1) : '–'} meV/atom / ${meta.S[f] != null ? meta.S[f].toFixed(3) : '–'}</dd>
+          </dl>
+          ${m.cats ? html`<div class="legend">${m.cats.map(([l, c], i) => html`<span key=${l}><i class="sw" style=${{background: col(c)}}></i>${l} <b>${counts[i]}</b></span>`)}</div>
+            <p class="note" style=${{marginTop: '6px'}}>${m.note} Counts are Mg in this frame (of ${nMg}).</p>`
+            : html`<p class="note">Mg in gold-brown, H in white. Choose a colouring to see the per-atom labels.</p>`}
+          <p class="note" style=${{marginTop: '10px'}}>Click or drag on any chart below to jump to that time. The shaded band is 245–300 ps, the energy-drop window.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Structure vs time (fraction of all ${nMg} Mg, 9-frame mean)</h2>
+        <${Chart} title="Metal side" x=${t} cursor=${t[f]} onSeek=${seek} band=${BAND} yLabel="fraction" series=${[
+          {name: 'SOAP "hcp"', color: '--c7', y: frac('n_soap_hcp')},
+          {name: 'SOAP "hcp" and CNA hcp/fcc', color: '--c8', y: frac('n_soap_hcp_cna_cryst'), dash: '5 3'},
+          {name: 'metal by H count (≤ 1 H)', color: '--neutral', y: frac('n_metal_cn_le1'), width: 3},
+          {name: 'metal and CNA hcp', color: '--c3', y: frac('n_metal_cna_hcp')},
+          {name: 'metal and CNA fcc', color: '--c1', y: frac('n_metal_cna_fcc')}]}/>
+        <${Chart} title="Hydride side" x=${t} cursor=${t[f]} onSeek=${seek} band=${BAND} yLabel="fraction" series=${[
+          {name: 'SOAP "rutile"', color: '--c2', y: frac('n_soap_rut')},
+          {name: 'SOAP "rutile" and ≥ 2 trans H–Mg–H', color: '--c4', y: frac('n_soap_rut_octa')},
+          {name: 'hydride by H count (≥ 4 H)', color: '--neutral', y: frac('n_hydride_cn_ge4'), width: 3},
+          {name: 'hydride and ≥ 2 trans H–Mg–H', color: '--c1', y: frac('n_hydride_octa')}]}/>
+        <${Chart} title="Energy (MACE re-scored, relative to the first 5 ps)" x=${t} cursor=${t[f]} onSeek=${seek} band=${BAND} yLabel="meV/atom" height=${140}
+          series=${[{name: 'ΔE per atom', color: '--fg', y: meta.dE, width: 1.2}]} legend=${false}/>
+        <${Chart} title="Nematic order S of the rutile c-axis chains (03)" x=${t} cursor=${t[f]} onSeek=${seek} band=${BAND} yLabel="S" height=${140} xLabel="time (ps)"
+          series=${[{name: 'S', color: '--c6', y: smooth(meta.S, 9)}]} legend=${false}/>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Partial g(r) in five time windows</h2>
+          <div class="row"><span class="seg" role="group" aria-label="Pair">${[['MgMg', 'Mg–Mg'], ['MgH', 'Mg–H'], ['HH', 'H–H']].map(([k, l]) => html`<button key=${k} aria-pressed=${pair === k} onClick=${() => setPair(k)}>${l}</button>`)}</span></div>
+          <${Chart} x=${R.r} yLabel="g(r)" xLabel="r (Å)" height=${220} series=${wins.map((k, i) => ({name: k.split('_')[1], color: winCol[i], y: R[k]}))}/>
+          <p class="note">First minima (Å): Mg–Mg 4.38 → 4.12, Mg–H 2.83 → 2.62, H–H about 3.5 (0–10 ps → after 300 ps). The proposal's 4.1 and 2.6 Å hold for the late frames.</p>
+        </div>
+        <div class="card">
+          <h2>What this means for the proposal</h2>
+          <ul class="tight">
+            <li><b>State map (B) on SOAP</b> dates H enrichment, not rutile: 32 % of Mg are SOAP "rutile" by 100 ps, but only 6 % pass the octahedral test.</li>
+            <li><b>The metal crystallises late and suddenly</b> (CNA hcp passes 5 % / 20 % of Mg at 165 / 185 ps), with no step in the MACE energy.</li>
+            <li><b>The 245–300 ps event happens on both sides.</b> Hydride octahedral order goes 0.10 → 0.21 together with S 0.04 → 0.19 and the 40 meV/atom drop, while the metal's CNA order falls 0.19 → 0.06. It is more than grain alignment.</li>
+            <li><b>Caveat:</b> single-frame CNA and the 160° test under-count at 650 K. The absolute fractions need 650 K reference runs of perfect hcp and rutile [CALC NEEDED]; the timing does not.</li>
+          </ul>
+          <p class="note" style=${{marginTop: '8px'}}>Source: <code>06_d1_check/README.md</code>, <code>check_d1_structure.py</code>.</p>
+        </div>
+      </div>
+      <div class="card methods">
+        <p><b>Trajectory.</b> <code>01_structure_phase_transition/soap.2.md.064.diff.extxyz</code>, byte-identical to 05 run 2.md.064 (Mano, NequIP, LAMMPS <code>fix npt … aniso … couple none</code>, τ 1 ps). Dump every 100 steps, every 10th dump kept. The plain-MD input itself is in <code>pv914010</code> (not readable); the settings come from the shared metadynamics input.</p>
+        <p><b>Per-atom labels.</b> H count within 2.6 Å; CNA of the Mg sublattice at 3.9 Å (05 <code>compute_group_classes.py</code>); H–Mg–H pairs ≥ 160°; SOAP from the stored distances (DScribe r_cut 5 Å, n 8, l 6; Materials Project references).</p>
+        <p><b>Energy and S.</b> <code>03_mace_descriptors/energy_drop.csv</code>: one MACE A3g4 forward pass per frame, not the energies that drove the MD. S from Mg–Mg pairs below 3.25 Å.</p>
+        <p><b>Viewer.</b> Positions wrapped into each frame's orthorhombic cell, stored to 0.01 Å. Built ${meta.built}.</p>
+      </div>
+      <footer>Built ${meta.built} from the local repository. H atoms are always white.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

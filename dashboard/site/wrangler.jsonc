@@ -1,0 +1,11 @@
+// Static Worker for the Mg/MgH2 phase-transformation dashboard (22 Nov 2026): / overview, /d1, /runs, /proposal.
+// Deploy (ask the user first): cd dashboard/site && cmd.exe /c "npx --yes wrangler@4 deploy"
+// Access: Workers & Pages -> phasetrans-dashboard-202611 -> Settings -> Domains & Routes -> workers.dev ->
+// Enable Cloudflare Access, then edit the policy's email list.
+{
+  "name": "phasetrans-dashboard-202611",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "workers_dev": true,
+  "preview_urls": false
+}

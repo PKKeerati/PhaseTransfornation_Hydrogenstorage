@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Proposal Tracker</title>
+<style>
+/* Shared style for the Mg/MgH2 phase-transformation dashboard (22 Nov 2026), after the LaNi5-H dashboard
+   (Hydrogen_Storage_TM_Mg/pilot/lani5). Palette from Li-air-AlN colour.md (C1-C8). Inlined at <!--CSS--> by common.py. */
+:root {
+  --bg: #f6f8f7; --panel: #ffffff; --fg: #1b2423; --muted: #5d6967; --line: #d6dedc; --grid: #e6ecea;
+  --viewer-bg: #ffffff; --accent: #417e77; --bad: #c64756; --warn: #b8862a; --ok: #3f7d4a;
+  --c1: #F0BB62; --c2: #AD935B; --c3: #C64756; --c4: #882E39; --c5: #B9D1A7; --c6: #6E9A50; --c7: #417E77; --c8: #184D47;
+  --neutral: #b9c2c0; --band: rgba(240, 187, 98, .18); --mg: #AD935B;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121817; --panel: #1a2221; --fg: #e4ebea; --muted: #9aa8a6; --line: #2c3836; --grid: #26302f;
+  --viewer-bg: #0e1312; --accent: #5fb3a9; --bad: #f0727e; --warn: #e0a83a; --ok: #6fc28a;
+  --c3: #e0606e; --c4: #c0505c; --c7: #5fb3a9; --c8: #7fc4b9; --neutral: #5d6967; --band: rgba(240, 187, 98, .13); --mg: #cdb07a;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #121817; --panel: #1a2221; --fg: #e4ebea; --muted: #9aa8a6; --line: #2c3836; --grid: #26302f;
+  --viewer-bg: #0e1312; --accent: #5fb3a9; --bad: #f0727e; --warn: #e0a83a; --ok: #6fc28a;
+  --c3: #e0606e; --c4: #c0505c; --c7: #5fb3a9; --c8: #7fc4b9; --neutral: #5d6967; --band: rgba(240, 187, 98, .13); --mg: #cdb07a;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 var(--sans); }
+.wrap { max-width: 1280px; margin-inline: auto; padding: 20px max(16px, 3vw) 48px; display: grid; gap: 18px; }
+nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+nav a { color: var(--accent); text-decoration: none; } nav a[aria-current] { color: var(--fg); font-weight: 600; }
+nav .sp { flex: 1; } nav .brand { font-weight: 600; color: var(--fg); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--fg); padding: 4px 10px; font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+h1 { margin: 0; font-size: 26px; font-weight: 600; text-wrap: balance; }
+.lead { margin: 4px 0 0; color: var(--muted); max-width: 85ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; margin-top: 8px; }
+.facts b { color: var(--fg); font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+.card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.note { color: var(--muted); font-size: 12.5px; margin: 0; }
+.grid2 { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.grid3 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.viewer { position: relative; height: 460px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--viewer-bg); }
+.viewer-box { position: absolute; inset: 0; }
+.hud { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; pointer-events: none; z-index: 2; flex-wrap: wrap; }
+.chip { font: 12px var(--mono); font-variant-numeric: tabular-nums; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; opacity: .92; }
+.play { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; }
+.play input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; margin-top: 8px; }
+.row label { display: inline-flex; gap: 5px; align-items: center; }
+.row .l { color: var(--muted); }
+button.b { border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
+button.b:hover { border-color: var(--accent); }
+select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 8px 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font: 13px var(--mono); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid var(--line); }
+.ln { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+.chart svg { display: block; width: 100%; touch-action: none; }
+.chart.seek svg { cursor: crosshair; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+.chart h3 { margin: 6px 0 2px; font-size: 13px; font-weight: 600; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; } th:first-child, td:first-child { text-align: left; }
+table.txt td, table.txt th { text-align: left; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--grid); } tr.cur td { background: var(--grid); font-weight: 600; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+.pill.done { background: var(--ok); } .pill.open { background: var(--warn); } .pill.todo { background: var(--muted); }
+.pill.bad { background: var(--bad); } .pill.run { background: var(--accent); }
+.methods { columns: 2 340px; column-gap: 28px; font-size: 13px; color: var(--muted); }
+.methods p { margin: 0 0 8px; break-inside: avoid; }
+.loading { padding: 40px; color: var(--muted); }
+code { font: 12.5px var(--mono); background: var(--grid); padding: 0 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tab { border-left: 4px solid var(--accent); }
+ul.tight { margin: 4px 0 0; padding-left: 18px; } ul.tight li { margin: 2px 0; }
+footer { color: var(--muted); font-size: 12px; }
+a { color: var(--accent); }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading…</p></div>
+<script type="application/json" id="meta-json">{"p": {"title": "Zigzag persistent homology as a nucleation-time measure for MD trajectories", "who": "Nalinpat Ponoi (Mathematics, Mahidol) with Keerati Keeratikarn", "version": "Research proposal, November 2026 (revised after reading this repository, cloned 1 Nov)", "gist": ["The per-atom labels (SOAP, CNA, H count …) are the input; the method adds how to turn them into one onset time.", "Spectral counting and fixed-radius PH both give β₀ of the bond graph at one scale (Cor. 4.6), and that number cannot see a condensed phase forming.", "The frame-wise phase complexes form a zigzag diagram K_t → K_t ∪ K_t+1 ← K_t+1. Its H₀ splits into intervals, i.e. lineages of target-phase clusters (Gabriel's theorem).", "t*(ϑ) = birth of the first lineage that lasts at least ϑ frames, with ϑ taken from the plateau of the number of surviving lineages.", "Three state maps on D1: (A) composition, (B) local rutile order, (C) grain orientation. Each has a prediction stated in advance (§7.8c)."], "data": [["D1", "available", "soap.2.md.064: Mg₅₁₂H₅₁₂, random start, 672 frames; a test case with no barrier"], ["D2", "us, to make", "Runs from a metastable crystalline start: ≥ 512 Mg, 600/700/800 K, ≥ 3 seeds, frames every 100–500 steps, logs kept"], ["D3", "Nalinpat", "Lennard-Jones supercooled liquid, about 10⁴ atoms (LAMMPS)"]], "plan": [["Month 0", "Data request: D2 specification, D1 metadata"], ["1–3", "Theory proofs, synthetic data, D1 with state maps A/B/C (gate: synthetic onsets within ±2 frames; D1 predictions hold or are understood)"], ["4–7", "LJ benchmark, (d_cut, ϑ) stability maps, GMM split"], ["8–12", "D2 nucleation statistics, H₁ zigzag, committor (gate: p_B(t*) in [0.35, 0.65])"], ["13–16", "Paper and Python package"]]}, "req": [["1a", "D1 metadata (time step, T, barostat, SOAP settings)", "Keerati", "done", "22 Nov", "NequIP, LAMMPS NPT Nosé–Hoover aniso, 650 K, 1 bar, 1 fs, 1 frame = 1 ps (0–671 ps); SOAP DScribe r_cut 5 Å, n 8, l 6, MP references. To confirm with Mano: the plain-MD input itself (in pv914010) and how the start structure was made.", "06_d1_check/README.md §1a"], ["1b", "CNA / g(r) check of the SOAP labels on D1", "Keerati", "done", "22 Nov", "SOAP 'hcp' ≠ crystalline (0 % CNA-crystalline at 100–150 ps); metal crystallises at 165–185 ps; at 245–300 ps the hydride's octahedral order doubles while the metal loses CNA order. Per-atom columns delivered in soap.2.md.064.diff.struct.extxyz.", "06_d1_check/README.md §1b; /d1"], ["1c", "Per-atom labels for state maps (A) composition and (C) chain director", "Keerati", "open", "", "(A): cn_h is already in the struct.extxyz. (C): local director from Mg–Mg chain bonds below 3.25 Å still to compute.", "—"], ["1d", "Is the twofold box stretch along x real? Restart from about frame 50 with an MTK barostat", "Keerati", "todo", "", "D1 used Nosé–Hoover, not Berendsen. In the parent project the gen3_dis runs elongate under both LAMMPS NH and ASE Berendsen (PROGRESS_UPDATE, 17 Nov), so the stretch is probably not a barostat artefact. A D1-specific test is still open.", "Hydrogen_Storage-/PROGRESS_UPDATE.md"], ["ref", "650 K reference runs of perfect hcp Mg and rutile MgH₂ (calibrate the CNA and octahedral fractions)", "Keerati", "todo", "", "[CALC NEEDED] for the absolute fractions in 1b.", "—"], ["full", "Full-rate D1 dump (every 0.1 ps)", "Mano", "open", "", "The file exists at pv914010-mlpmmc/mano/…/normal_md_2/064/dump.meta; we have no read access.", "LANTA symlink"], ["D2p", "D2 pilot: hcp Mg with H at x = 0.1–0.4, 700 K, 1 seed, about 1 ns, ≥ 512 Mg", "Keerati", "todo", "", "Find the x where rutile appears after a quiet induction period. Without that window there is no nucleation to measure. Submit to the gpu partition.", "—"], ["D2", "D2 production: 600/700/800 K × ≥ 3 seeds, frames every 200 steps, thermo logs", "Keerati", "todo", "", "After the pilot.", "—"], ["comm", "Committor shooting (≥ 20 short runs) from t*", "Keerati + Nalinpat", "todo", "", "Months 8–12, on D2.", "proposal §7.8f"], ["D3", "Lennard-Jones benchmark", "Nalinpat", "todo", "", "Theirs.", "proposal §7.1"]], "corr": [["Abstract, §1.5, §A.1", "D1 was produced with a fine-tuned MACE potential.", "D1 was driven by NequIP (Mano). MACE A3g4 only re-scored the energies (03).", "done"], ["§A.1", "The D1 barostat is anisotropic Berendsen.", "LAMMPS fix npt (Nosé–Hoover), aniso, couple none, τ_T = τ_P = 1 ps. Berendsen belongs to the ASE MC/MD protocol.", "done"], ["§7.1, §A.3, §B.2", "The time step is not recorded.", "1 fs; 1 frame = 1000 steps = 1 ps; 0–671 ps.", "done"], ["§1.6, §7.8c (B)", "Rutile clusters reach 10/50/100 Mg at 12/27/40k steps.", "SOAP 'rutile' tracks the H count: only 6 % of Mg pass the octahedral test at 100 ps (vs 32 % SOAP 'rutile'). These milestones date H enrichment, not rutile order. Use an angle-based state map for (B).", "done"], ["§1.6", "An hcp Mg slab forms.", "The metal is CNA-disordered until 165 ps and only 6–8 % of Mg are CNA hcp/fcc after 300 ps (single frame).", "done"], ["§1.6, (C)", "The 245–300k event is orientational coarsening inside the hydride.", "At the same time the hydride's octahedral order doubles (0.10 → 0.21 of Mg) and the metal slab loses CNA order (0.19 → 0.06). Track it with (B, octahedral) and metal-CNA state maps as well.", "done"], ["§1.2", "'H is fast, Mg is slow' (Mg MSD 153 Å²).", "153 Å² is about 12 Å RMS and includes the early demixing from a random start. Check the MSD after 300 ps before using Mg as the slow variable.", "todo"]], "pred": [["(A) composition", "One lineage born at t = 0 and surviving to T; no induction", "Consistent: the H-rich domain spans the box from step 0 (02), and the hydride fraction by H count is flat at 0.49–0.50 from 0 ps (06).", "ok"], ["(B) local order", "First long-lived lineage at 8–15k steps; growth with no quiet period", "Depends on the label. With SOAP: yes (12k). With the octahedral test: 5 % already at 0 ps, flat to 245 ps, then it doubles. The prediction should name the label.", "flag"], ["(C) orientation", "Many short bars for about 200k steps, then one lineage born at 245–270k that survives", "Timing matches S > 0.1 at 267k (03). The event also changes local order (B) and the metal, so (C) may not be the only state map with a late plateau.", "flag"]], "qm": ["The plain-MD LAMMPS input for normal_md_2 (is it lammps.inp without fix plumed?)", "How the disordered start structures were made (melt-quench? at what T?)", "Read access to the full-rate dumps in pv914010 (every 0.1 ps)", "Is there any run that starts from crystalline hcp Mg plus H (a ready-made D2 candidate)?"], "built": "2026-11-22"}</script>
+
+<script>
+// Shared JS for the Mg/MgH2 phase-transformation dashboard (22 Nov 2026). Inlined at <!--COMMON--> by common.py.
+// window.PT = {html, css, Nav, Chart, smooth, decode, meta}
+window.PT = (() => {
+  const html = htm.bind(React.createElement);
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const col = (c) => (c && c.startsWith('--') ? css(c) : c);
+  const meta = JSON.parse(document.getElementById('meta-json').textContent);
+  const PAGES = [['./', 'Overview'], ['d1', 'D1 viewer'], ['runs', 'Size / H runs'], ['proposal', 'Proposal tracker']];
+
+  function Nav({here}) {
+    const [, force] = React.useState(0);
+    const flip = () => {
+      const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      r.dataset.theme = dark ? 'light' : 'dark';
+      try { localStorage.setItem('pt-theme', r.dataset.theme); } catch (e) { /* storage blocked */ }
+      force((x) => x + 1); window.dispatchEvent(new Event('pt-theme'));
+    };
+    return html`<nav><span class="brand">Mg / MgH₂ phase transformation</span>
+      ${PAGES.map(([h, l]) => html`<a key=${h} href=${h} aria-current=${h === here ? 'page' : undefined}>${l}</a>`)}
+      <span class="sp"></span><button class="b" onClick=${flip} aria-label="Toggle light or dark theme">◐ theme</button></nav>`;
+  }
+  try { const t = localStorage.getItem('pt-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
+
+  // centred moving average, NaN-aware
+  function smooth(y, w) {
+    if (w <= 1) return y;
+    const h = Math.floor(w / 2);
+    return y.map((_, i) => { let s = 0, n = 0;
+      for (let j = Math.max(0, i - h); j <= Math.min(y.length - 1, i + h); j++) if (y[j] != null && !isNaN(y[j])) { s += y[j]; n++; }
+      return n ? s / n : null; });
+  }
+
+  function ticks(lo, hi, n = 5) {
+    const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  const fmt = (v) => (Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2));
+
+  // SVG line chart. series: [{name, color, y, x?, width?, dash?, opacity?}]; x: shared x; cursor: x value; onSeek(x)
+  function Chart({title, x, series, cursor, onSeek, yLabel, xLabel, height = 170, band, ylim, legend = true}) {
+    const ref = React.useRef(null);
+    const W = 800, H = height, L = 52, R = 12, T = 8, B = xLabel ? 34 : 22;
+    let xs = [], ys = [];
+    for (const s of series) { const sx = s.x || x; s.y.forEach((v, i) => { if (v != null && !isNaN(v)) { ys.push(v); xs.push(sx[i]); } }); }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    let [y0, y1] = ylim || [Math.min(...ys), Math.max(...ys)];
+    if (!ylim) { const p = (y1 - y0) * 0.06 || 0.5; y0 -= p; y1 += p; }
+    const X = (v) => L + (v - x0) / (x1 - x0 || 1) * (W - L - R), Y = (v) => T + (1 - (v - y0) / (y1 - y0 || 1)) * (H - T - B);
+    const seek = (e) => {
+      if (!onSeek) return; const r = ref.current.getBoundingClientRect();
+      const v = x0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (x1 - x0);
+      onSeek(Math.max(x0, Math.min(x1, v)));
+    };
+    const path = (s) => { const sx = s.x || x; let d = '', pen = false;
+      s.y.forEach((v, i) => { if (v == null || isNaN(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(sx[i]).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
+      return d; };
+    return html`<div class=${'chart' + (onSeek ? ' seek' : '')}>
+      ${title && html`<h3>${title}</h3>`}
+      <svg ref=${ref} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${title || yLabel || 'chart'}
+        onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); seek(e); }}
+        onPointerMove=${(e) => { if (e.buttons) seek(e); }}>
+        ${band && html`<rect x=${X(band[0])} y=${T} width=${X(band[1]) - X(band[0])} height=${H - T - B} fill="var(--band)"/>`}
+        ${ticks(y0, y1, 4).map((v) => html`<g key=${'y' + v}><line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke="var(--grid)"/>
+          <text x=${L - 6} y=${Y(v) + 4} text-anchor="end">${fmt(v)}</text></g>`)}
+        ${ticks(x0, x1, 8).map((v) => html`<text key=${'x' + v} x=${X(v)} y=${H - B + 14} text-anchor="middle">${fmt(v)}</text>`)}
+        <line x1=${L} x2=${W - R} y1=${H - B} y2=${H - B} stroke="var(--line)"/>
+        ${yLabel && html`<text x="12" y=${T + (H - T - B) / 2} transform=${`rotate(-90 12 ${T + (H - T - B) / 2})`} text-anchor="middle">${yLabel}</text>`}
+        ${xLabel && html`<text x=${L + (W - L - R) / 2} y=${H - 3} text-anchor="middle">${xLabel}</text>`}
+        ${series.map((s, k) => html`<path key=${k} d=${path(s)} fill="none" stroke=${col(s.color)} stroke-width=${s.width || 1.8}
+          stroke-dasharray=${s.dash || ''} opacity=${s.opacity || 1} stroke-linejoin="round"/>`)}
+        ${cursor != null && html`<line x1=${X(cursor)} x2=${X(cursor)} y1=${T} y2=${H - B} stroke="var(--fg)" stroke-width="1" opacity=".6"/>`}
+      </svg>
+      ${legend && html`<div class="legend">${series.filter((s) => s.name).map((s) => html`<span key=${s.name}><i class="ln" style=${{background: col(s.color), opacity: s.opacity || 1}}></i>${s.name}</span>`)}</div>`}
+    </div>`;
+  }
+
+  // base64(gzip(bytes)) in <script id=data-NAME> -> typed array
+  async function decode(name, Type) {
+    const b64 = document.getElementById('data-' + name).textContent.trim();
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return new Type(buf);
+  }
+
+  // 3Dmol helpers: orthorhombic box edges and atoms (H white, as in all the user's figures)
+  function drawBox(v, L) {
+    const [a, b, c] = L, P = (i, j, k) => ({x: i * a, y: j * b, z: k * c}), lc = css('--muted');
+    const E = [[0,0,0,1,0,0],[0,1,0,1,1,0],[0,0,1,1,0,1],[0,1,1,1,1,1],[0,0,0,0,1,0],[1,0,0,1,1,0],[0,0,1,0,1,1],[1,0,1,1,1,1],[0,0,0,0,0,1],[1,0,0,1,0,1],[0,1,0,0,1,1],[1,1,0,1,1,1]];
+    for (const e of E) v.addLine({start: P(e[0], e[1], e[2]), end: P(e[3], e[4], e[5]), color: lc, dashed: false});
+  }
+  function drawAtoms(v, atoms, opt = {}) {
+    const mg = atoms.filter((a) => a.elem === 'Mg'), h = atoms.filter((a) => a.elem === 'H');
+    const cf = (at) => at.properties.col;
+    const add = (list, scale) => { if (!list.length) return; const m = v.addModel();
+      m.addAtoms(list.map((a) => ({elem: a.elem, x: a.x, y: a.y, z: a.z, bonds: [], bondOrder: [], properties: {col: a.col}})));
+      m.setStyle({}, {sphere: {scale, colorfunc: cf}}); };
+    add(mg, opt.mgScale || 0.55); add(h, opt.hScale || 0.3);
+  }
+  function hWhite() { return document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) ? '#f2f2f2' : '#ffffff'; }
+
+  return {html, css, col, Nav, Chart, smooth, decode, meta, drawBox, drawAtoms, hWhite, fmt};
+})();
+</script>
+<script>
+(() => {
+  const {useState} = React;
+  const {html, Nav, meta} = PT;
+  const P = meta.p;
+  const LABEL = {done: 'done', open: 'in progress', todo: 'to do', run: 'running', ok: 'consistent', flag: 'check'};
+  const pill = (s) => html`<span class=${'pill ' + (s === 'ok' ? 'done' : s === 'flag' ? 'open' : s)}>${LABEL[s] || s}</span>`;
+  const count = (s) => meta.req.filter((r) => r[3] === s).length;
+
+  function App() {
+    const [who, setWho] = useState('all');
+    const owners = ['all', ...new Set(meta.req.map((r) => r[2]))];
+    const req = meta.req.filter((r) => who === 'all' || r[2] === who);
+    return html`<div class="wrap">
+      <${Nav} here="proposal"/>
+      <header>
+        <h1>Proposal tracker: zigzag PH for nucleation time</h1>
+        <p class="lead">${P.title}. ${P.who}. ${P.version}.</p>
+        <div class="facts"><span><b>${count('done')}</b> requests done</span><span><b>${count('open')}</b> in progress</span><span><b>${count('todo')}</b> to do</span>
+          <span><b>${meta.corr.length}</b> corrections to send</span><span>Critical path: <b>D2</b> (only we can make it)</span></div>
+      </header>
+      <div class="card">
+        <h2>Requests and status</h2>
+        <div class="row"><span class="l">Owner</span><span class="seg" role="group" aria-label="Filter by owner">${owners.map((o) => html`<button key=${o} aria-pressed=${who === o} onClick=${() => setWho(o)}>${o}</button>`)}</span></div>
+        <div class="scroll"><table class="txt" style=${{marginTop: '8px'}}>
+          <thead><tr><th>#</th><th>Item</th><th>Owner</th><th>Status</th><th>Result / next step</th><th>Source</th></tr></thead>
+          <tbody>${req.map((r) => html`<tr key=${r[0]}><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td>
+            <td>${pill(r[3])}${r[4] ? html`<div class="note">${r[4]}</div>` : null}</td><td>${r[5]}</td><td><code>${r[6]}</code></td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>Corrections to send to Nalinpat</h2>
+        <div class="scroll"><table class="txt">
+          <thead><tr><th>Where</th><th>Proposal says</th><th>Our data say</th><th>Checked</th></tr></thead>
+          <tbody>${meta.corr.map((c, i) => html`<tr key=${i}><td><b>${c[0]}</b></td><td>${c[1]}</td><td>${c[2]}</td><td>${pill(c[3])}</td></tr>`)}</tbody>
+        </table></div>
+        <p class="note" style=${{marginTop: '6px'}}>Evidence: <code>06_d1_check/README.md</code> and the <a href="d1">D1 viewer</a>.</p>
+      </div>
+      <div class="card">
+        <h2>Pre-registered D1 predictions (§7.8c) against our data so far</h2>
+        <p class="note">These are not results of the zigzag method, only whether the baselines the predictions rely on hold up.</p>
+        <div class="scroll"><table class="txt" style=${{marginTop: '6px'}}>
+          <thead><tr><th>State map</th><th>Predicted barcode</th><th>What our data show</th><th></th></tr></thead>
+          <tbody>${meta.pred.map((p, i) => html`<tr key=${i}><td><b>${p[0]}</b></td><td>${p[1]}</td><td>${p[2]}</td><td>${pill(p[3])}</td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>The method in five lines</h2>
+          <ul class="tight">${P.gist.map((g, i) => html`<li key=${i}>${g}</li>`)}</ul>
+          <h2 style=${{marginTop: '14px'}}>Datasets</h2>
+          <table class="txt"><tbody>${P.data.map((d) => html`<tr key=${d[0]}><td><b>${d[0]}</b></td><td>${d[1]}</td><td>${d[2]}</td></tr>`)}</tbody></table>
+        </div>
+        <div class="card">
+          <h2>Plan (16 months, gated)</h2>
+          <table class="txt"><tbody>${P.plan.map((d) => html`<tr key=${d[0]}><td><b>${d[0]}</b></td><td>${d[1]}</td></tr>`)}</tbody></table>
+          <h2 style=${{marginTop: '14px'}}>Questions for Mano</h2>
+          <ul class="tight">${meta.qm.map((q, i) => html`<li key=${i}>${q}</li>`)}</ul>
+        </div>
+      </div>
+      <footer>Built ${meta.built}. Source: <code>proposal (1).pdf</code> (29 pp.); edit <code>dashboard/build_proposal.py</code> to update.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

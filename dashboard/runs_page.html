@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Size and H-Loading Runs</title>
+<!--CSS-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.0/3Dmol-min.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading the runs…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(() => {
+  const {useState, useEffect, useRef} = React;
+  const {html, css, col, Nav, Chart, smooth, decode, meta, drawBox, drawAtoms, hWhite} = PT;
+  const RUNS = meta.runs;
+  const XCOL = {'001': '--c8', '016': '--c7', '032': '--c6', '064': '--c3', '096': '--c4', '128': '--c1'};
+  const CLS = [['hydride (≥ 5 H)', '--c3'], ['interface (2–4 H)', '--c1'], ['metal, crystalline (CNA hcp/fcc)', '--c7'], ['metal, disordered', '--neutral']];
+  const METRICS = {
+    dE: {label: 'ΔE', y: (r) => r.dE, unit: 'meV/atom', note: 'MACE A3g4 energy per atom relative to the first 10 ps.'},
+    hyd: {label: 'Hydride', y: (r) => r.fr[0], unit: 'fraction of Mg', note: 'Mg with ≥ 5 H within 2.6 Å.'},
+    cry: {label: 'Crystalline metal', y: (r) => r.fr[2], unit: 'fraction of Mg', note: 'Mg with fewer than 2 H and CNA hcp or fcc (cutoff 3.9 Å).'},
+    int: {label: 'Interface', y: (r) => r.fr[1], unit: 'fraction of Mg', note: 'Mg with 2–4 H.'},
+    vol: {label: 'Volume per Mg', y: (r) => r.vol, unit: 'Å³ per Mg', note: 'Cell volume divided by the number of Mg.'},
+  };
+
+  function Viewer({run, showH}) {
+    const box = useRef(null), v = useRef(null);
+    const [atoms, setAtoms] = useState(null), [theme, setTheme] = useState(0);
+    useEffect(() => { const h = () => setTheme((x) => x + 1); window.addEventListener('pt-theme', h); return () => window.removeEventListener('pt-theme', h); }, []);
+    useEffect(() => { v.current = $3Dmol.createViewer(box.current, {backgroundColor: css('--viewer-bg')}); }, []);
+    useEffect(() => { let live = true;
+      Promise.all([decode(run.key + '_pos', Int16Array), decode(run.key + '_cls', Uint8Array)]).then(([P, C]) => { if (live) setAtoms({P, C, key: run.key}); });
+      return () => { live = false; }; }, [run.key]);
+    useEffect(() => {
+      const V = v.current; if (!V || !atoms || atoms.key !== run.key) return;
+      V.setBackgroundColor(css('--viewer-bg')); V.removeAllModels(); V.removeAllShapes();
+      const cc = CLS.map((c) => col(c[1])), hc = hWhite(), list = [];
+      for (let a = 0; a < run.n; a++) {
+        const isMg = a < run.nMg; if (!isMg && !showH) continue;
+        list.push({elem: isMg ? 'Mg' : 'H', x: atoms.P[3 * a] / 100, y: atoms.P[3 * a + 1] / 100, z: atoms.P[3 * a + 2] / 100, col: isMg ? cc[atoms.C[a]] : hc});
+      }
+      drawBox(V, run.cell); drawAtoms(V, list, {mgScale: run.nMg > 1000 ? 0.5 : 0.55}); V.zoomTo(); V.render();
+    }, [atoms, showH, theme]);
+    return html`<div class="viewer"><div class="viewer-box" ref=${box}></div>
+      <div class="hud"><span class="chip">${run.nMg} Mg · H/Mg ${run.x.toFixed(2)}</span><span class="chip">last frame, ${run.tab.t_end.toFixed(0)} ps</span>
+      <span class="chip">${run.cell.map((x) => x.toFixed(1)).join(' × ')} Å</span></div></div>`;
+  }
+
+  function App() {
+    const [metric, setMetric] = useState('cry'), [sel, setSel] = useState('2_064'), [showH, setShowH] = useState(false), [w, setW] = useState(9);
+    const M = METRICS[metric], run = RUNS.find((r) => r.key === sel);
+    const chart = (size) => {
+      const rs = RUNS.filter((r) => r.size === size);
+      return html`<${Chart} title=${`${rs[0].nMg} Mg`} x=${rs[0].t} yLabel=${M.unit} xLabel="time (ps)" height=${220}
+        series=${rs.map((r) => ({name: `H/Mg ${r.x.toFixed(2)}`, color: XCOL[r.tag], x: r.t, y: smooth(M.y(r), w), width: r.key === sel ? 3 : 1.6}))}/>`;
+    };
+    const f2 = (v) => v.toFixed(2), f0 = (v) => v.toFixed(0), f1 = (v) => v.toFixed(1);
+    return html`<div class="wrap">
+      <${Nav} here="runs"/>
+      <header>
+        <h1>512-Mg cells crystallise; 1728-Mg cells stay liquid-like</h1>
+        <p class="lead">These are Mano's 12 plain-MD runs (NequIP, 650 K, 1 bar), and all of them start from disordered Mg. H separates the same way at both sizes. Only the 512-Mg metal crystallises, so the energy drops include different processes and cannot yet be compared between sizes.</p>
+        <div class="facts"><span><b>2 sizes</b>: 512 / 1728 Mg</span><span><b>6 loadings</b>: H/Mg 0.016–2.0</span><span><b>NequIP</b> MD, energies MACE re-scored</span><span>1 frame = 1 ps</span><span>size-3 runs at H/Mg 0.5 and 1.0 not converged</span></div>
+      </header>
+      <div class="card">
+        <div class="row"><span class="l">Show</span>
+          <span class="seg" role="group" aria-label="Metric">${Object.entries(METRICS).map(([k, o]) => html`<button key=${k} aria-pressed=${metric === k} onClick=${() => setMetric(k)}>${o.label}</button>`)}</span>
+          <label>smoothing <select value=${w} onChange=${(e) => setW(+e.target.value)}>${[1, 5, 9, 21].map((s) => html`<option key=${s} value=${s}>${s === 1 ? 'none' : s + ' points'}</option>`)}</select></label></div>
+        <p class="note" style=${{marginTop: '6px'}}>${M.note} The selected run is drawn thicker.</p>
+        <div class="grid2" style=${{gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))'}}>${chart(2)}${chart(3)}</div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Final frame: ${run.nMg} Mg, H/Mg ${run.x.toFixed(2)}</h2>
+          <${Viewer} run=${run} showH=${showH}/>
+          <div class="row"><label><input type="checkbox" checked=${showH} onChange=${() => setShowH(!showH)}/> H atoms (white)</label></div>
+          <div class="legend">${CLS.map(([l, c]) => html`<span key=${l}><i class="sw" style=${{background: col(c)}}></i>${l}</span>`)}</div>
+        </div>
+        <div class="card">
+          <h2>Findings (05)</h2>
+          <ul class="tight">
+            <li><b>Both sizes start disordered.</b> CNA finds 0 % crystalline Mg at t = 0 in the near-pure-Mg runs.</li>
+            <li><b>512 crystallises, 1728 does not.</b> In 2.md.001 the energy (−45 meV/atom), volume and CNA (0 → 37 % hcp + 5 % fcc) jump together at about 75 ps. 3.md.001 stays disordered for 748 ps: a supercooled liquid at 650 K (Mg melts at 923 K).</li>
+            <li><b>The hydride fraction agrees between sizes</b> to within 0.01–0.03 at every loading.</li>
+            <li><b>SOAP "hcp-like" ≠ crystalline</b>: SOAP calls liquid Mg 100 % "hcp-like".</li>
+            <li><b>Correction (06):</b> in 2.md.064 the metal crystallises at 165–185 ps and <i>loses</i> order during the 245–300 ps energy step. It is not "the step = metal crystallisation", as the 05 README says.</li>
+          </ul>
+          <p class="note" style=${{marginTop: '8px'}}>Source: <code>05_md_size_energy/README.md</code>, <code>06_d1_check/README.md</code>.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>All runs (click a row to view its final frame)</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Run</th><th>Mg</th><th>H/Mg</th><th>length (ps)</th><th>drop (meV/atom)</th><th>drift (meV/atom per 100 ps)</th>
+            <th>ΔE_mix (meV/Mg)</th><th>hydride</th><th>interface</th><th>metal crystalline</th><th>metal disordered</th></tr></thead>
+          <tbody>${RUNS.map((r) => html`<tr key=${r.key} class=${'click' + (r.key === sel ? ' cur' : '')} onClick=${() => setSel(r.key)}>
+            <td><i class="ln" style=${{background: col(XCOL[r.tag]), marginRight: '6px'}}></i>${r.size}.md.${r.tag}</td><td>${r.nMg}</td><td>${r.x.toFixed(3)}</td>
+            <td>${f0(r.tab.t_end)}</td><td>${f1(r.tab.drop)}</td><td class=${Math.abs(r.tab.drift) > 2 ? 'bad' : ''} style=${Math.abs(r.tab.drift) > 2 ? {color: 'var(--bad)', fontWeight: 600} : null}>${f1(r.tab.drift)}</td>
+            <td>${r.tab.dE_mix ? f0(r.tab.dE_mix) + ' ± ' + f1(r.tab.dE_mix_err) : '–'}</td>
+            <td>${f2(r.tab.hyd_end)}</td><td>${f2(r.tab.int_end)}</td><td>${f2(r.tab.cry_end)}</td><td>${f2(r.tab.dis_end)}</td></tr>`)}</tbody>
+        </table></div>
+        <p class="note" style=${{marginTop: '6px'}}>The drop is the mean over the first 10 ps minus the mean over the last 30 %; the drift is the slope over the last 30 %, in red when larger than 2 (not converged). Fractions are means over the last 10 % of frames of single-frame classes. Single-frame CNA under-counts at 650 K, so "metal crystalline" is lower here than in the 05 README table, which averages labels over 9 frames first (2.md.001: 0.41 here vs 0.84 there). ΔE_mix is relative to the H/Mg 0.016 and 2.0 runs of the same size, and is not comparable between sizes (the size-3 Mg reference is liquid).</p>
+      </div>
+      <div class="card methods">
+        <p><b>Runs.</b> LANTA <code>/project/lt200362-hydrog/share/from_boss_to_rk/03_render/output_try_md_on_medium_and_large_size/</code>. LAMMPS NPT aniso, 1 fs, dump every 100 steps; the extxyz keeps every 10th dump.</p>
+        <p><b>Energies.</b> One MACE A3g4 forward pass per frame (job 6476326, float32), so these are not the NequIP energies that drove the MD.</p>
+        <p><b>Classes.</b> <code>compute_group_classes.py</code>: H count within 2.6 Å, CNA of the Mg sublattice at 3.9 Å. The curves on this page are single-frame classes; the 05 movies use a 9-frame mean.</p>
+        <p><b>Page.</b> Curves thinned to at most 500 points per run. Final frames wrapped into the cell, stored to 0.01 Å. Built ${meta.built}.</p>
+      </div>
+      <footer>Built ${meta.built} from the local repository. H atoms are always white.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Proposal Tracker</title>
+<!--CSS-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(() => {
+  const {useState} = React;
+  const {html, Nav, meta} = PT;
+  const P = meta.p;
+  const LABEL = {done: 'done', open: 'in progress', todo: 'to do', run: 'running', ok: 'consistent', flag: 'check'};
+  const pill = (s) => html`<span class=${'pill ' + (s === 'ok' ? 'done' : s === 'flag' ? 'open' : s)}>${LABEL[s] || s}</span>`;
+  const count = (s) => meta.req.filter((r) => r[3] === s).length;
+
+  function App() {
+    const [who, setWho] = useState('all');
+    const owners = ['all', ...new Set(meta.req.map((r) => r[2]))];
+    const req = meta.req.filter((r) => who === 'all' || r[2] === who);
+    return html`<div class="wrap">
+      <${Nav} here="proposal"/>
+      <header>
+        <h1>Proposal tracker: zigzag PH for nucleation time</h1>
+        <p class="lead">${P.title}. ${P.who}. ${P.version}.</p>
+        <div class="facts"><span><b>${count('done')}</b> requests done</span><span><b>${count('open')}</b> in progress</span><span><b>${count('todo')}</b> to do</span>
+          <span><b>${meta.corr.length}</b> corrections to send</span><span>Critical path: <b>D2</b> (only we can make it)</span></div>
+      </header>
+      <div class="card">
+        <h2>Requests and status</h2>
+        <div class="row"><span class="l">Owner</span><span class="seg" role="group" aria-label="Filter by owner">${owners.map((o) => html`<button key=${o} aria-pressed=${who === o} onClick=${() => setWho(o)}>${o}</button>`)}</span></div>
+        <div class="scroll"><table class="txt" style=${{marginTop: '8px'}}>
+          <thead><tr><th>#</th><th>Item</th><th>Owner</th><th>Status</th><th>Result / next step</th><th>Source</th></tr></thead>
+          <tbody>${req.map((r) => html`<tr key=${r[0]}><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td>
+            <td>${pill(r[3])}${r[4] ? html`<div class="note">${r[4]}</div>` : null}</td><td>${r[5]}</td><td><code>${r[6]}</code></td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h2>Corrections to send to Nalinpat</h2>
+        <div class="scroll"><table class="txt">
+          <thead><tr><th>Where</th><th>Proposal says</th><th>Our data say</th><th>Checked</th></tr></thead>
+          <tbody>${meta.corr.map((c, i) => html`<tr key=${i}><td><b>${c[0]}</b></td><td>${c[1]}</td><td>${c[2]}</td><td>${pill(c[3])}</td></tr>`)}</tbody>
+        </table></div>
+        <p class="note" style=${{marginTop: '6px'}}>Evidence: <code>06_d1_check/README.md</code> and the <a href="d1">D1 viewer</a>.</p>
+      </div>
+      <div class="card">
+        <h2>Pre-registered D1 predictions (§7.8c) against our data so far</h2>
+        <p class="note">These are not results of the zigzag method, only whether the baselines the predictions rely on hold up.</p>
+        <div class="scroll"><table class="txt" style=${{marginTop: '6px'}}>
+          <thead><tr><th>State map</th><th>Predicted barcode</th><th>What our data show</th><th></th></tr></thead>
+          <tbody>${meta.pred.map((p, i) => html`<tr key=${i}><td><b>${p[0]}</b></td><td>${p[1]}</td><td>${p[2]}</td><td>${pill(p[3])}</td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>The method in five lines</h2>
+          <ul class="tight">${P.gist.map((g, i) => html`<li key=${i}>${g}</li>`)}</ul>
+          <h2 style=${{marginTop: '14px'}}>Datasets</h2>
+          <table class="txt"><tbody>${P.data.map((d) => html`<tr key=${d[0]}><td><b>${d[0]}</b></td><td>${d[1]}</td><td>${d[2]}</td></tr>`)}</tbody></table>
+        </div>
+        <div class="card">
+          <h2>Plan (16 months, gated)</h2>
+          <table class="txt"><tbody>${P.plan.map((d) => html`<tr key=${d[0]}><td><b>${d[0]}</b></td><td>${d[1]}</td></tr>`)}</tbody></table>
+          <h2 style=${{marginTop: '14px'}}>Questions for Mano</h2>
+          <ul class="tight">${meta.qm.map((q, i) => html`<li key=${i}>${q}</li>`)}</ul>
+        </div>
+      </div>
+      <footer>Built ${meta.built}. Source: <code>proposal (1).pdf</code> (29 pp.); edit <code>dashboard/build_proposal.py</code> to update.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

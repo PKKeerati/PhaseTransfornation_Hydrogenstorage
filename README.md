@@ -284,9 +284,45 @@ temperature), so energies have to be recomputed first.
      breaking**. In the same window the atoms move about 3× less and the over-coordinated defects heal
      (`03_mace_descriptors/energy_drop.png`). This comes after a ~200k-step wait, so it is the most nucleation-like
      event in the run — with orientation, not cluster size, as the order parameter.
+     **Update 2026-11-22 (06):** the same window also changes local structure. Hydride Mg with ≥ 2 trans H–Mg–H
+     pairs double (0.10 → 0.21 of all Mg), and the metal slab *loses* CNA order (0.19 → 0.06). So it is more than
+     grain alignment.
 - **Per-atom energies separate the phases:** hcp-like Mg −1.37 eV, rutile-like Mg −1.67 eV.
 - **The MACE embedding behaves like CN** as a descriptor (per-atom agreement 0.95). Its "nucleation time" depends
   entirely on the cutoff (`03_mace_descriptors/README.md`; comparison in `04_descriptor_comparison/`).
+
+**Done (`05_md_size_energy/`, 2026-10-26).** MACE energies for 12 plain-MD runs (512 and 1728 Mg × H/Mg 0.016–2.0):
+
+- **All runs start from disordered (liquid-like) Mg.** The 512-Mg cells crystallise (near-pure Mg at ~75 ps,
+  −45 meV/atom); the 1728-Mg cells stay a supercooled liquid for the whole run (up to 748 ps).
+- **H separates into hydride the same way at both sizes** (hydride fractions agree within 0.03). The energy drop is
+  H separation (~35–55 meV/atom, both sizes) **plus** Mg crystallisation (512 Mg only). The delayed steps at 512 Mg
+  coincide with the metal Mg crystallising at H/Mg 0.016 and 0.5, **but not at 1.0**: in 2.md.064 (= D1) the metal
+  crystallises at 165–185 ps, with no energy step, and loses order during the 245–300 ps step (06, 2026-11-22).
+- **ΔE_mix > 0 at every intermediate loading** (60–170 meV/Mg), but the two sizes reach different end states, so no
+  size trend can be read off yet.
+- The SOAP diff score calls liquid Mg "hcp-like": it follows H content, not structure.
+
+**Done (`06_d1_check/`, 2026-11-22). Items 1a + 1b requested by Nalinpat's zigzag-PH proposal (`proposal (1).pdf`).**
+
+- **1a, D1 metadata.** `soap.2.md.064` is byte-identical to 05 run 2.md.064. Settings: NequIP, LAMMPS
+  `fix npt … aniso couple none` (**Nosé–Hoover, not Berendsen**, τ 1 ps), 650 K, 1 bar, 1 fs, 1 frame = 1 ps
+  (0–671 ps). SOAP: DScribe r_cut 5 Å, n 8, l 6, Materials Project references. The plain-MD input and the
+  start-structure recipe are still to be confirmed by Mano (`pv914010`, not readable).
+- **1b, are the SOAP labels structure?** No. At 100–150 ps SOAP calls 34 % of Mg "hcp", and 0 % of them are
+  CNA-crystalline. At 100 ps 32 % of Mg are SOAP "rutile", but only 6 % pass an octahedral test (≥ 2 H–Mg–H pairs at
+  ≥ 160°). The metal crystallises late and suddenly (CNA hcp passes 5 % / 20 % of Mg at 165 / 185 ps). At 245–300 ps
+  the hydride's octahedral order doubles while the metal loses CNA order. The first g(r) minima of late frames are
+  Mg–Mg 4.12 Å and Mg–H 2.62 Å (early frames are wider: 4.38, 2.83).
+- **Consequences for the proposal:** 7 corrections, including "D1 was MACE" → NequIP, Berendsen → Nosé–Hoover, and
+  "rutile clusters reach 10/50/100 Mg at 12/27/40k" dating H enrichment rather than rutile order. Prediction (B)
+  depends on the label used. List: dashboard `/proposal`.
+- Caveat: the absolute fractions need 650 K reference runs of perfect hcp and rutile [CALC NEEDED].
+- Deliverable for Nalinpat: `06_d1_check/soap.2.md.064.diff.struct.extxyz` (D1 plus per-atom `cn_h`, `cna`, `n_trans`).
+
+**Dashboard (`dashboard/`, 2026-11-22).** https://phasetrans-dashboard-202611.keeratikarn-pk.workers.dev with pages
+`/` overview, `/d1` viewer, `/runs` (05), `/proposal` tracker. It uses the same format as the LaNi₅ dashboard. Rebuild with
+`python dashboard/build_all.py`. First deploy: Version 5f660747; Cloudflare Access not yet enabled (public).
 
 ### 5.5 Suggested first steps
 
@@ -309,12 +345,20 @@ temperature), so energies have to be recomputed first.
 
 ## 6. Open questions (physics side, Keerati)
 
-- MD time step, temperature, barostat, total time and SOAP settings for `soap.2.md.064`.
-- Is the 2× stretching of the box along x physical (the slab arrangement) or a Berendsen-barostat effect?
+- ~~MD time step, temperature, barostat, total time and SOAP settings for `soap.2.md.064`.~~ Answered (05 README):
+  1 fs, 650 K, 1 bar NPT `aniso couple none`, 1 frame = 1 ps; SOAP r_cut 5 Å, n 8, l 6.
+- Is the 2× stretching of the box along x physical (the slab arrangement) or a barostat effect? (D1 used a
+  Nosé–Hoover barostat, not Berendsen (06). In the parent project the gen3_dis runs elongate under both LAMMPS NH and ASE
+  Berendsen, so it is probably not a barostat artefact. Test for D1: item 1d, an MTK restart from frame ~50.)
 - What is the H-rich *other* band at x ≈ 0–8 Å (a disordered interface, a γ-like phase, or thermal noise)?
 - Absorption/desorption MC/MD trajectories (64-Mg cells, 600/700/800 K) as further data sets.
-- Which MACE model produced `soap.2.md.064`, and is the original MD log (energy, T, P) or full-rate trajectory
-  available? (needed for §5.4)
+- ~~Which MACE model produced `soap.2.md.064`~~ — **none: the MD used a NequIP potential**
+  (`for_RK/compiled.model.nequip.pth`); the 03 and 05 energies are MACE re-scorings of NequIP configurations.
+  The original dumps/logs sit in a LANTA project we cannot read (`pv914010`).
+- How were the starting structures made? All plain-MD runs start with disordered Mg (05). Ask Mano, together with
+  the plain-MD LAMMPS input and read access to the full-rate dumps (every 0.1 ps).
+- **Next (proposal requests, 2026-11-22):** 1c state-map labels (A) and (C) as extxyz columns; 1d barostat test;
+  650 K hcp / rutile reference runs; D2 pilot (hcp Mg + H, x = 0.1–0.4, 700 K, ≥ 512 Mg, LANTA `gpu` partition).
 
 ---
 
@@ -388,11 +432,25 @@ PhaseTransfornation_Hydrogenstorage/
 │   ├── mace_A3g4.mp4                  (20 MB)
 │   ├── mace_A3g4_{energy,node_energy,descriptor}.png
 │   └── analyse_energy_drop.py → energy_drop.{png,csv}   (cause of the 250k energy drop)
-└── 04_descriptor_comparison/          ← CN vs SOAP vs MACE on the same trajectory, same rule
+├── 04_descriptor_comparison/          ← CN vs SOAP vs MACE on the same trajectory, same rule
+│   ├── README.md
+│   ├── compare_descriptors_movie.py
+│   ├── compare_descriptors.mp4        (27 MB)
+│   └── compare_descriptors.{png,csv}
+└── 05_md_size_energy/                 ← 12 plain-MD runs: MACE energy, size and H-loading dependence (§5.4)
     ├── README.md
-    ├── compare_descriptors_movie.py
-    ├── compare_descriptors.mp4        (27 MB)
-    └── compare_descriptors.{png,csv}
+    ├── mace_energy_eval.{py,sh}       (LANTA GPU), results/*.mace.npz
+    ├── analyse_energy.py → energy_vs_time.png, mixing_energy.png, energy_summary.csv
+    ├── analyse_mg_reference.py → mg_reference{,_rdf}.png, mg_reference.csv
+    ├── compute_group_classes.py → classes/*.cls.npz
+    ├── plot_group_movie.py → group_{512,1728}Mg{,_soap}.mp4  (24–52 MB each)
+    └── traj/                          (12 extxyz, ≈ 1 GB)
+├── 06_d1_check/                       ← proposal items 1a + 1b: D1 metadata, CNA / g(r) / octahedral check (2026-11-22)
+│   ├── README.md
+│   ├── check_d1_structure.py → d1_structure.png, d1_structure_timeseries.csv, d1_partial_rdf.csv
+│   └── soap.2.md.064.diff.struct.extxyz   (78 MB — D1 + per-atom cn_h, cna, n_trans)
+├── dashboard/                         ← static Cloudflare dashboard: build_*.py + *_page.html → site/public/
+└── proposal (1).pdf                   ← Nalinpat's zigzag-PH proposal (Nov 2026)
 ```
 
 Large files (extxyz, model, npz, mp4) should go through Git LFS if the repo is pushed to GitHub (100 MB file limit;
