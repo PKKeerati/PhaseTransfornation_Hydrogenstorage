@@ -8,6 +8,7 @@ Each page has one builder, which writes JSON into one template and produces `sit
 | `/` overview | `build_index.py` / `index_page.html` | hand-kept lists in the builder |
 | `/d1` | `build_d1.py` / `d1_page.html` | `06_d1_check/*`, `03_mace_descriptors/energy_drop.csv` |
 | `/runs` | `build_runs.py` / `runs_page.html` | `05_md_size_energy/{energy_summary.csv, results, classes, traj}` |
+| `/pressure` | `build_pressure.py` / `pressure_page.html` | `08_pressure_tests/{parts/*.csv, ref700.csv}` + snapshots read from the trajectories (about 3 min) |
 | `/proposal` | `build_proposal.py` / `proposal_page.html` | hand-kept lists in the builder |
 
 Shared: `common.py` (pack, build, extxyz reader), `common.css`, `common.js` (nav, theme, linked SVG charts, 3Dmol helpers).
@@ -20,3 +21,4 @@ Access: enable Cloudflare Access on the Worker (see `site/wrangler.jsonc`). Chec
 
 ## Deploy log
 - 2026-11-22 first deploy, Version ID 5f660747-a379-4ae8-b5e7-80ff303aa1a2 (pages /, /d1, /runs, /proposal). Access NOT yet enabled at deploy time (HTTP 200).
+- 2026-11-27 deploy, Version ID 8015c2b7-0c96-475d-a8a8-cb3b0251391e (new pages /pressure, /movie, /movie-d; overview updated). Access still NOT enabled (HTTP 200); user asked to deploy anyway.

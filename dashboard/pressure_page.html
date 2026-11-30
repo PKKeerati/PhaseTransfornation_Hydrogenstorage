@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pressure Tests</title>
+<!--CSS-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.0/3Dmol-min.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading the runs…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(() => {
+  const {useState, useEffect, useRef} = React;
+  const {html, css, col, Nav, Chart, smooth, decode, meta, drawBox, drawAtoms, hWhite} = PT;
+  const RUNS = meta.runs;
+  const PCOL = {1: '--c7', 100: '--c1', 10000: '--c3'};
+  const label = (r) => `${r.side}-h064, ${r.P === 10000 ? '10⁴' : r.P} bar${r.src === 'laamps' ? ' (laamps)' : ''}`;
+  const CLS = [['hydride, octahedral (≥ 2 H–Mg–H at ≥ 160°)', '--c4'], ['hydride, other (≥ 5 H)', '--c3'], ['interface (2–4 H)', '--c1'],
+               ['metal, crystalline (CNA hcp/fcc)', '--c7'], ['metal, disordered', '--neutral']];
+  const METRICS = {
+    E: {label: 'E_pot', y: (r) => r.E, unit: 'meV/atom', note: 'Potential energy per atom from md.csv (gen3_dis). Energies at different P differ also by the PV term, so compare only at the same P.'},
+    asp: {label: 'Box aspect', y: (r) => r.asp, unit: 'longest / shortest edge', note: 'Ratio of the longest to the shortest box edge. 1.2–1.3 at the start; > 3 means the cell has become a needle.'},
+    oct: {label: 'Octahedral', y: (r) => r.oct, unit: 'fraction of Mg', note: 'Mg with ≥ 5 H and at least two H–Mg–H pairs at ≥ 160°. At 700 K the reference cells read α 0.89, β 0.76, γ 0.60 of all Mg.'},
+    hyd: {label: 'Hydride', y: (r) => r.hyd, unit: 'fraction of Mg', note: 'Mg with ≥ 5 H within 2.6 Å. The lever rule at H/Mg 1.0 gives 0.5.'},
+    cryst: {label: 'Crystalline metal', y: (r) => r.cryst, unit: 'fraction of Mg', note: 'Mg with < 2 H and CNA hcp or fcc (3.9 Å). At 700 K a fully crystalline Mg cell reads only about 0.55.'},
+    mixed: {label: 'Hydride–metal bonds', y: (r) => r.mixed, unit: 'per Mg', note: 'Mg–Mg bonds (3.9 Å) from a hydride Mg (≥ 5 H) to a metal Mg (< 2 H), per Mg: an interface-area proxy.'},
+  };
+
+  function Viewer({run, k, showH}) {
+    const box = useRef(null), v = useRef(null);
+    const [atoms, setAtoms] = useState(null), [theme, setTheme] = useState(0);
+    const sn = run.snaps[k], id = `${run.key}_${k}`;
+    useEffect(() => { const h = () => setTheme((x) => x + 1); window.addEventListener('pt-theme', h); return () => window.removeEventListener('pt-theme', h); }, []);
+    useEffect(() => { v.current = $3Dmol.createViewer(box.current, {backgroundColor: css('--viewer-bg')}); }, []);
+    useEffect(() => { let live = true;
+      Promise.all([decode(id + '_pos', Int16Array), decode(id + '_cls', Uint8Array)]).then(([P, C]) => { if (live) setAtoms({P, C, id}); });
+      return () => { live = false; }; }, [id]);
+    useEffect(() => {
+      const V = v.current; if (!V || !atoms || atoms.id !== id) return;
+      V.setBackgroundColor(css('--viewer-bg')); V.removeAllModels(); V.removeAllShapes();
+      const cc = CLS.map((c) => col(c[1])), hc = hWhite(), list = [];
+      for (let a = 0; a < sn.n; a++) {
+        const isMg = a < sn.nMg; if (!isMg && !showH) continue;
+        list.push({elem: isMg ? 'Mg' : 'H', x: atoms.P[3 * a] / 100, y: atoms.P[3 * a + 1] / 100, z: atoms.P[3 * a + 2] / 100, col: isMg ? cc[atoms.C[a]] : hc});
+      }
+      drawBox(V, sn.cell); drawAtoms(V, list, {mgScale: 0.55}); V.zoomTo(); V.render();
+    }, [atoms, showH, theme]);
+    return html`<div class="viewer"><div class="viewer-box" ref=${box}></div>
+      <div class="hud"><span class="chip">${label(run)}</span><span class="chip">${sn.t} ps</span>
+      <span class="chip">${sn.cell.map((x) => x.toFixed(1)).join(' × ')} Å</span></div></div>`;
+  }
+
+  function App() {
+    const [metric, setMetric] = useState('oct'), [sel, setSel] = useState('a_h064_700K_P1'), [k, setK] = useState(0);
+    const [showH, setShowH] = useState(false), [w, setW] = useState(9), [xr, setXr] = useState(1000);
+    const M = METRICS[metric], run = RUNS.find((r) => r.key === sel), kk = Math.min(k, run.snaps.length - 1);
+    const cut = (r, y) => y.map((v, i) => (r.t[i] <= xr ? v : null));
+    const chart = (side) => {
+      const rs = RUNS.filter((r) => r.side === side);
+      return html`<${Chart} title=${side === 'a' ? 'a-h064 (start: absorption frames)' : 'd-h064 (start: desorption frames)'} yLabel=${M.unit} xLabel="time (ps)" height=${220}
+        series=${rs.map((r) => ({name: label(r), color: PCOL[r.P], x: r.t.filter((t) => t <= xr), y: cut(r, smooth(M.y(r), w)).filter((_, i) => r.t[i] <= xr),
+          dash: r.src === 'laamps' ? '6 4' : '', width: r.key === sel ? 3 : 1.6}))}/>`;
+    };
+    const f2 = (v) => v.toFixed(2), f1 = (v) => v.toFixed(1), f0 = (v) => v.toFixed(0);
+    return html`<div class="wrap">
+      <${Nav} here="pressure"/>
+      <header>
+        <h1>Only the 1 bar run that stays cubic orders its hydride</h1>
+        <p class="lead">These are RK's barostat-pressure tests at H/Mg 1.0 (512 Mg + 512 H, gen3_dis MACE, 700 K) and laamps's 1 bar runs from the same start files. Six of the eight cells stretch into needles within 50–200 ps and keep a disordered hydride (octahedral fraction about 0.07). One 1 bar run stays cubic: within 3 ps (312 → 315 ps) its hydride orders (octahedral 0.13 → 0.33) and its energy falls by about 40 meV/atom. The two runs at identical settings took different paths, so the cell shape of a single run is a matter of chance, not a property of the system.</p>
+        <div class="facts"><span><b>8 runs</b>: a/d × 1, 100, 10⁴ bar + 2 laamps repeats</span><span><b>512 Mg + 512 H</b>, H/Mg 1.0</span><span>Nosé–Hoover NPT aniso, 1 fs, 1 frame = 1 ps</span><span>starts disordered (≤ 5 % crystalline Mg)</span><span>1 seed per setting</span></div>
+      </header>
+      <div class="card">
+        <div class="row"><span class="l">Show</span>
+          <span class="seg" role="group" aria-label="Metric">${Object.entries(METRICS).map(([kk2, o]) => html`<button key=${kk2} aria-pressed=${metric === kk2} onClick=${() => setMetric(kk2)}>${o.label}</button>`)}</span>
+          <label>smoothing <select value=${w} onChange=${(e) => setW(+e.target.value)}>${[1, 5, 9, 21].map((s) => html`<option key=${s} value=${s}>${s === 1 ? 'none' : s + ' points'}</option>`)}</select></label>
+          <span class="seg" role="group" aria-label="Time range">${[[1000, 'first 1 ns'], [3000, 'all 3 ns']].map(([v, l]) => html`<button key=${v} aria-pressed=${xr === v} onClick=${() => setXr(v)}>${l}</button>`)}</span></div>
+        <p class="note" style=${{marginTop: '6px'}}>${M.note} Dashed lines are laamps's 3 ns runs. The selected run is drawn thicker.</p>
+        <div class="grid2" style=${{gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))'}}>${chart('a')}${chart('d')}</div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>${label(run)} at ${run.snaps[kk].t} ps</h2>
+          <${Viewer} run=${run} k=${kk} showH=${showH}/>
+          <div class="row"><span class="l">Snapshot</span>
+            <span class="seg" role="group" aria-label="Snapshot">${run.snaps.map((s, i) => html`<button key=${i} aria-pressed=${kk === i} onClick=${() => setK(i)}>${s.t} ps</button>`)}</span>
+            <label><input type="checkbox" checked=${showH} onChange=${() => setShowH(!showH)}/> H atoms (white)</label></div>
+          <div class="legend">${CLS.map(([l, c], i) => html`<span key=${l}><i class="sw" style=${{background: col(c)}}></i>${l} · ${(run.snaps[kk].fr[i] * 100).toFixed(0)} %</span>`)}</div>
+        </div>
+        <div class="card">
+          <h2>Findings (08)</h2>
+          <ul class="tight">
+            <li><b>The cell shape is set by chance.</b> a-h064 at 1 bar was run twice with the same input, seed and settings (they differ only through GPU non-determinism). laamps's copy became a 10 × 13 × 127 Å needle by 400 ps; the repeat stayed at 22 × 32 × 21 Å.</li>
+            <li><b>Only the cubic run orders its hydride.</b> In the cubic run the octahedral fraction jumps 0.13 → 0.33 between 312 and 315 ps (0.77 of the hydride Mg, between γ 0.60 and α 0.89 at 700 K), while the hydride–metal bonds fall 0.12 → 0.04 and E falls by about 40 meV/atom. A collective 3-ps switch of a third of the Mg looks martensitic-like, or like a model artefact: not yet checked. In the needle runs the octahedral fraction stays at 0.05–0.08.</li>
+            <li><b>Needles phase-separate first.</b> In every needle run the hydride–metal bonds drop to ~0.03 per Mg at 50–200 ps, during the stretch, before any order appears. The stretch looks like the box cutting the interface area of two slabs, not like crystallisation.</li>
+            <li><b>10⁴ bar suppresses most of the stretching.</b> At 10⁴ bar a-h064 stays cubic (aspect 1.2) and d-h064 reaches 2.2. Neither orders in 1 ns (octahedral fraction ≤ 0.12), so a cubic cell is not enough to make the hydride order.</li>
+            <li><b>The metal crystallises late in all runs</b> (cryst 0.1–0.2 from about 300–400 ps; ×1/0.55 → 20–35 % of all Mg).</li>
+          </ul>
+          <p class="note" style=${{marginTop: '8px'}}>One seed per setting. Whether the hydride orders could be a matter of chance as well: 3–5 seeds at 1 bar are needed to say how often the cubic path occurs. Source: <code>08_pressure_tests/</code>.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>All runs (click a row to view it)</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Run</th><th>length (ps)</th><th>box at end (Å)</th><th>aspect</th><th>E start → end (meV/atom)</th>
+            <th>hydride</th><th>octahedral</th><th>oct / hydride</th><th>crystalline metal</th><th>hydride–metal bonds</th></tr></thead>
+          <tbody>${RUNS.map((r) => html`<tr key=${r.key} class=${'click' + (r.key === sel ? ' cur' : '')} onClick=${() => setSel(r.key)}>
+            <td><i class="ln" style=${{background: col(PCOL[r.P]), marginRight: '6px'}}></i>${label(r)}</td><td>${f0(r.tab.t_end)}</td>
+            <td>${r.tab.box.map(f1).join(' × ')}</td><td>${f1(r.tab.asp)}</td><td>${f0(r.tab.E0)} → ${f0(r.tab.E_end)}</td>
+            <td>${f2(r.tab.hyd)}</td><td style=${r.tab.oct > 0.2 ? {color: 'var(--ok)', fontWeight: 600} : null}>${f2(r.tab.oct)}</td><td>${f2(r.tab.oct_hyd)}</td>
+            <td>${f2(r.tab.cryst)}</td><td>${f2(r.tab.mixed)}</td></tr>`)}</tbody>
+        </table></div>
+        <p class="note" style=${{marginTop: '6px'}}>End values are means over the last 100 ps of single-frame labels. Energies at 10⁴ bar include a different PV state; compare E only within one pressure.</p>
+      </div>
+      <div class="card">
+        <h2>700 K reference cells (22-md-only, last 10 ps)</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Reference</th><th>Mg</th><th>hydride</th><th>octahedral</th><th>crystalline metal</th><th>hcp</th><th>fcc</th><th>mean H per Mg</th></tr></thead>
+          <tbody>${meta.ref.map((r) => html`<tr key=${r.ref}><td>${r.ref}</td><td>${r.nMg}</td><td>${r.hyd}</td><td>${r.oct}</td><td>${r.cryst}</td><td>${r.hcp}</td><td>${r.fcc}</td><td>${r.cn_mean}</td></tr>`)}</tbody>
+        </table></div>
+        <p class="note" style=${{marginTop: '6px'}}>Mean ± SD over 100 frames. At 700 K, CNA finds only about 55 % of the Mg in a perfect crystal and cannot tell hcp from fcc (the hcp cell reads mostly fcc). The octahedral test does not single out rutile: γ-MgH₂ reads 0.60. Divide "crystalline metal" by about 0.55 for the true crystalline fraction.</p>
+      </div>
+      <div class="card methods">
+        <p><b>Runs.</b> LANTA <code>/project/lt200205-energy/kkaewkwa/hstorage/48-Hconc-nucleate/0-test-pressures/</code> (6 runs, 1 ns) and <code>…/3-attempt-laamps/</code> (a/d-h064 1 bar, 3 ns). LAMMPS ML-IAP gen3_dis (float64), <code>fix npt aniso</code>, Tdamp 0.1 ps, Pdamp 1 ps, 1 fs, dump every 1 ps. The starts are 36's GCMC frames tiled 2 × 2 × 2. N is fixed; P is the barostat pressure, not an H₂ chemical potential.</p>
+        <p><b>Labels.</b> <code>08_pressure_tests/analyse_lammps.py</code> reuses <code>07_shared_runs/analyse_structure.py</code> (image-aware CNA). Every frame is analysed.</p>
+        <p><b>Page.</b> Curves thinned to at most 600 points per run; snapshots stored to 0.01 Å. Built ${meta.built}.</p>
+      </div>
+      <footer>Built ${meta.built} from the local repository. H atoms are always white.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

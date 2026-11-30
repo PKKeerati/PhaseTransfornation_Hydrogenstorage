@@ -357,6 +357,14 @@ temperature), so energies have to be recomputed first.
   The original dumps/logs sit in a LANTA project we cannot read (`pv914010`).
 - How were the starting structures made? All plain-MD runs start with disordered Mg (05). Ask Mano, together with
   the plain-MD LAMMPS input and read access to the full-rate dumps (every 0.1 ps).
+- **Progress 2026-11-27:** 07 MC-MD survey; 08 pressure tests (`08_pressure_tests/`): the cell shape at 1 bar is
+  path-dependent (identical inputs gave a cubic cell and a needle), which answers the barostat question above; only the
+  cubic cell orders its hydride, in a 3-ps switch at 312–315 ps. 09 SOAP phases (`09_soap_phase/`): that hydride is
+  α-MgH₂ (+ γ); needles keep a disordered hydride; 1 GPa gives β/γ. 700 K calibration: CNA finds ~55 % of a perfect
+  crystal; the octahedral test reads γ 0.60. Next: frames 310–320 of the cubic run (which Mg switch, DFT check);
+  3–5 seeds at 1 bar (ask RK); a disordered-hydride / interface reference for SOAP.
+  Dashboard deployed 2026-11-27 (Version 8015c2b7…; new pages /pressure, /movie, /movie-d), still without
+  Cloudflare Access (public URL).
 - **Next (proposal requests, 2026-11-22):** 1c state-map labels (A) and (C) as extxyz columns; 1d barostat test;
   650 K hcp / rutile reference runs; D2 pilot (hcp Mg + H, x = 0.1–0.4, 700 K, ≥ 512 Mg, LANTA `gpu` partition).
 

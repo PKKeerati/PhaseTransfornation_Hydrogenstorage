@@ -5,7 +5,7 @@ window.PT = (() => {
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const col = (c) => (c && c.startsWith('--') ? css(c) : c);
   const meta = JSON.parse(document.getElementById('meta-json').textContent);
-  const PAGES = [['./', 'Overview'], ['d1', 'D1 viewer'], ['runs', 'Size / H runs'], ['proposal', 'Proposal tracker']];
+  const PAGES = [['./', 'Overview'], ['d1', 'D1 viewer'], ['runs', 'Size / H runs'], ['pressure', 'Pressure tests'], ['movie', 'MD movie a-h064'], ['movie-d', 'MD movie d-h064'], ['proposal', 'Proposal tracker']];
 
   function Nav({here}) {
     const [, force] = React.useState(0);
