@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zigzag H₀ results</title>
+<!--CSS-->
+<style>
+.bc svg { display: block; width: 100%; }
+.bc text { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+.bc .bar { stroke: var(--c7); stroke-width: 2.4; }
+.bc .bar.long { stroke: var(--c3); stroke-width: 4; }
+.bc .bar:hover { stroke: var(--fg); }
+.heat td { text-align: center; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; padding: 7px 6px; border: 2px solid var(--panel); }
+.heat td.on { background: var(--c7); color: #fff; font-weight: 600; }
+.heat td.off { color: var(--muted); }
+.heat td.prop { outline: 2px dashed var(--bad); outline-offset: -3px; }
+.heat th { font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; }
+.sum tbody tr { cursor: pointer; }
+.sum tbody tr[aria-selected="true"] { background: var(--band); }
+.grp { display: grid; gap: 6px; }
+.grp .l { color: var(--muted); font-size: 12px; }
+.pair2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-top: 10px; }
+.player { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
+.player .play { font: inherit; padding: 5px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--accent); color: #fff; cursor: pointer; min-width: 74px; }
+.player .scrub { flex: 1; min-width: 200px; accent-color: var(--accent); }
+.player .t { font: 13px var(--mono); font-variant-numeric: tabular-nums; min-width: 64px; }
+.viewer.sm { height: 360px; }
+.concl li { margin-bottom: 8px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.0/3Dmol-min.js"></script>
+</head><body>
+<div id="root"><p class="loading">Loading…</p></div>
+<!--DATA-->
+<!--COMMON-->
+<script>
+(() => {
+  const {useState} = React;
+  const {useEffect, useRef} = React;
+  const {html, css, col, Nav, Chart, decode, meta, hWhite} = PT;
+  const MV = meta.movies, Q = meta.quant;
+  const MCASES = Object.entries(MV).flatMap(([mk, m]) => m.cases.map((ck) => ({mk, ck, label: m.title.split(' (')[0] + ' — ' + meta.cases.find((c) => c.key === ck).label})));
+  const C = meta.cases;
+  const f1 = (v) => (v == null ? '—' : (+v).toFixed(1).replace(/\.0$/, ''));
+  const LABEL = {ok: 'as predicted', flag: 'conditional', bad: 'fails'};
+  const pill = (s) => html`<span class=${'pill ' + (s === 'ok' ? 'done' : s === 'flag' ? 'open' : 'bad')}>${LABEL[s]}</span>`;
+
+  function Barcode({c, cursor, maxH = 300, onSeek}) {
+    const W = 800, n = c.bars.length, rowH = Math.max(maxH < 300 ? 0.6 : 1.6, Math.min(8, maxH / Math.max(n, 1))), L = 52, R = 12, T = 6, B = 34;
+    const ref = useRef(null);
+    const seek = (e) => { if (!onSeek) return; const r = ref.current.getBoundingClientRect(); onSeek(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * c.T); };
+    const H = T + B + Math.max(n, 1) * rowH;
+    const X = (v) => L + v / c.T * (W - L - R);
+    const ticks = []; for (let v = 0; v <= c.T; v += c.T > 800 ? 100 : 50) ticks.push(v);
+    const long = c.theta_star;
+    return html`<div class="bc"><svg ref=${ref} viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="H0 zigzag barcode" style=${onSeek ? {cursor: 'crosshair'} : null}
+      onPointerDown=${(e) => { if (onSeek) { e.currentTarget.setPointerCapture(e.pointerId); seek(e); } }} onPointerMove=${(e) => { if (e.buttons) seek(e); }}>
+      ${c.band && html`<rect x=${X(c.band[0])} y=${T} width=${Math.max(2, X(c.band[1]) - X(c.band[0]))} height=${H - T - B} fill="var(--band)"/>`}
+      ${ticks.map((v) => html`<text key=${v} x=${X(v)} y=${H - B + 14} text-anchor="middle">${v}</text>`)}
+      <line x1=${L} x2=${W - R} y1=${H - B} y2=${H - B} stroke="var(--line)"/>
+      <text x=${L + (W - L - R) / 2} y=${H - 3} text-anchor="middle">time (ps = frames); one row per lineage, ordered by birth</text>
+      ${c.bars.map((b, i) => html`<line key=${i} class=${'bar' + (long != null && b[1] - b[0] >= long ? ' long' : '')}
+          x1=${X(b[0])} x2=${Math.max(X(b[1]), X(b[0]) + 1.5)} y1=${T + (i + 0.5) * rowH} y2=${T + (i + 0.5) * rowH}
+          style=${{strokeWidth: Math.min(rowH * 0.8, long != null && b[1] - b[0] >= long ? 4 : 2.4)}}>
+          <title>born ${f1(b[0])} ps, ends ${f1(b[1])} ps, length ${f1(b[1] - b[0])} frames, up to ${b[2]} Mg</title></line>`)}
+      ${cursor != null && html`<line x1=${X(cursor)} x2=${X(cursor)} y1=${T} y2=${H - B} stroke="var(--fg)" stroke-width="1.2" opacity=".7"/>`}
+    </svg>
+    <p class="note">${c.nbars} intervals; ${c.nshort} shorter than 2 frames not drawn${c.shown < c.nbars - c.nshort ? `; the ${c.shown} longest shown` : ''}. Red = length ≥ ϑ*. Hover a bar for its numbers.</p></div>`;
+  }
+
+  function CaseView({c}) {
+    const t = c.fP.map((_, i) => i);
+    const th = c.count.map((_, i) => i);
+    const lc = c.count.map((v) => (v > 0 ? Math.log10(v) : null));
+    return html`<div>
+      <div class="facts" style=${{marginTop: 0}}>
+        <span>t*(ϑ*) <b>${c.tstar == null ? 'no onset' : f1(c.tstar) + ' ps'}</b></span>
+        <span>plateau ϑ <b>${c.plateau ? c.plateau[0] + '–' + c.plateau[1] : 'none ≥ 10 % of T'}</b></span>
+        <span>β₀ on plateau <b>${c.beta || '—'}</b></span>
+        <span>t∞ <b>${f1(c.t_inf)}</b></span>
+        <span>first N_max ≥ 10 <b>${c.nmax10 == null ? 'never' : c.nmax10 + ' ps'}</b></span>
+      </div>
+      <p class="note" style=${{margin: '4px 0 8px'}}>${c.note}.${c.band ? ` Shaded: ${c.bandLabel}.` : ''}</p>
+      <${Barcode} c=${c}/>
+      <div class="grid2" style=${{marginTop: '8px', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)'}}>
+        <${Chart} title="Baselines: phase fraction and largest cluster" x=${t} band=${c.band} ylim=${[0, Math.max(0.1, Math.max(...c.fP) * 1.15)]}
+          xLabel="ps" yLabel="fraction of Mg" series=${[{y: c.fP, name: 'f_P', color: '--c8', width: 1.4}, {y: c.Nmax, name: 'N_max / N_Mg', color: '--c3', width: 1.2}]}/>
+        <${Chart} title="β₀^ϑ: lineages lasting ≥ ϑ frames (log₁₀)" x=${th} band=${c.plateau} xLabel="ϑ (frames)" yLabel="log₁₀ β₀^ϑ"
+          series=${[{y: lc, name: c.plateau ? 'shaded = plateau (ϑ* = left end)' : 'no plateau ≥ 10 % of T', color: '--c7', width: 1.8}]}/>
+      </div>
+    </div>`;
+  }
+
+  function Heat() {
+    const TH = [...new Set(meta.stab.map((r) => r[0]))].sort((a, b) => b - a), R = [...new Set(meta.stab.map((r) => r[1]))].sort((a, b) => a - b);
+    const get = (t, r) => meta.stab.find((x) => x[0] === t && x[1] === r);
+    return html`<div class="scroll"><table class="heat" style=${{borderCollapse: 'collapse'}}>
+      <thead><tr><th>θ₀ \\ r_P</th>${R.map((r) => html`<th key=${r}>${r} Å</th>`)}</tr></thead>
+      <tbody>${TH.map((t) => html`<tr key=${t}><th>${t}°</th>${R.map((r) => { const x = get(t, r);
+        return html`<td key=${r} class=${(x[2] == null ? 'off' : 'on') + (t === 25 && r === 3.25 ? ' prop' : '')}
+          title=${x[2] == null ? 'no plateau ≥ 10 % of T' : `t* ${x[2]} ps, plateau ϑ ${x[3]}–${x[4]}`}>${x[2] == null ? '—' : f1(x[2])}</td>`; })}</tr>`)}</tbody>
+    </table></div>
+    <p class="note" style=${{marginTop: '6px'}}>t*(ϑ*) in ps; — = no onset. Dashed = the proposal's setting (25°, 3.25 Å). Predicted window 245–270 ps.</p>`;
+  }
+
+  const mix = (hex, f) => { const h = hex.replace('#', ''); const c = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16));
+    return '#' + c.map((v) => Math.round(v + (255 - v) * f).toString(16).padStart(2, '0')).join(''); };
+  const ZZ = {names: ['not in phase P', 'P, short-lived lineage', 'P, surviving lineage (≥ ϑ*)'], cols: ['--neutral', '--c7', '--c3']};
+
+  function useMovies() {
+    const [d, setD] = useState(null);
+    useEffect(() => {
+      const jobs = [];
+      Object.keys(MV).forEach((k) => { jobs.push(decode(k + '_pos', Int16Array).then((a) => ['pos', k, a])); jobs.push(decode(k + '_soap', Uint8Array).then((a) => ['soap', k, a]));
+        MV[k].cases.forEach((ck) => jobs.push(decode('own_' + ck, Uint8Array).then((a) => ['own', ck, a]))); });
+      Promise.all(jobs).then((r) => { const o = {pos: {}, soap: {}, own: {}}; r.forEach(([t, k, a]) => { o[t][k] = a; }); setD(o); });
+    }, []);
+    return d;
+  }
+
+  function Viewer({mk, ck, data, f, mode, showH, theme}) {
+    const m = MV[mk], box = useRef(null), V = useRef(null), M = useRef(null), zoomed = useRef(0), oriented = useRef('');
+    useEffect(() => { V.current = $3Dmol.createViewer(box.current, {backgroundColor: css('--viewer-bg')}); }, []);
+    useEffect(() => { const v = V.current; v.removeAllModels(); zoomed.current = 0;
+      const mod = v.addModel(), list = [];
+      for (let a = 0; a < m.n; a++) { if (a >= m.nMg && !showH) break; list.push({elem: a < m.nMg ? 'Mg' : 'H', x: 0, y: 0, z: 0, bonds: [], bondOrder: [], properties: {col: '#888888', i: a}}); }
+      mod.addAtoms(list); M.current = mod; }, [mk, showH]);
+    useEffect(() => {
+      const v = V.current, mod = M.current; if (!v || !mod || !data) return;
+      v.setBackgroundColor(css('--viewer-bg'));
+      const P = data.pos[mk], o = f * m.n * 3, nm = m.nMg, L = m.cell[f], hc = hWhite(), lo = f * nm;
+      const lab = mode === 'zz' ? data.own[ck] : data.soap[mk];
+      const cs = (mode === 'zz' ? ZZ.cols : m.cols).map((c) => col(c));
+      if (mode === 'zz') cs[0] = mix(cs[0], 0.35);
+      for (const at of mod.selectedAtoms({})) {
+        const a = at.properties.i; at.x = P[o + 3 * a] / Q; at.y = P[o + 3 * a + 1] / Q; at.z = P[o + 3 * a + 2] / Q;
+        at.properties.col = a >= nm ? hc : cs[lab[lo + a]];
+      }
+      mod.setStyle({elem: 'Mg'}, {sphere: {scale: 0.55, colorfunc: (x) => x.properties.col}});
+      mod.setStyle({elem: 'H'}, {sphere: {scale: 0.28, colorfunc: (x) => x.properties.col}});
+      v.removeAllShapes();
+      const [A, B, C] = L, QB = (i, j, k) => ({x: i * A, y: j * B, z: k * C}), lc = css('--muted');
+      [[0,0,0,1,0,0],[0,1,0,1,1,0],[0,0,1,1,0,1],[0,1,1,1,1,1],[0,0,0,0,1,0],[1,0,0,1,1,0],[0,0,1,0,1,1],[1,0,1,1,1,1],[0,0,0,0,0,1],[1,0,0,1,0,1],[0,1,0,0,1,1],[1,1,0,1,1,1]]
+        .forEach((e) => v.addLine({start: QB(e[0], e[1], e[2]), end: QB(e[3], e[4], e[5]), color: lc}));
+      if (oriented.current !== mk) { oriented.current = mk; const Lf = m.cell[m.F - 1], ax = Lf.indexOf(Math.max(...Lf));
+        if (ax === 2) v.rotate(90, 'y'); else if (ax === 1) v.rotate(90, 'z'); }
+      const ext = Math.max(A, B, C);
+      if (!zoomed.current || ext > zoomed.current * 1.12 || ext < zoomed.current / 1.12) { v.zoomTo(); zoomed.current = ext; }
+      v.render();
+    }, [data, f, mode, showH, theme, mk, ck]);
+    return html`<div class="viewer sm"><div class="viewer-box" ref=${box}></div>
+      <div class="hud"><span class="chip">${f} ps</span><span class="chip">${m.cell[f].map((x) => x.toFixed(1)).join(' × ')} Å</span></div></div>`;
+  }
+
+  function Panel({sel, setSel, data, f, mode, showH, theme, onSeek}) {
+    const {mk, ck} = MCASES[sel], m = MV[mk], c = meta.cases.find((x) => x.key === ck), ff = Math.min(f, m.F - 1);
+    const t = m.E.map((_, i) => i);
+    const leg = mode === 'zz' ? ZZ : {names: m.names, cols: m.cols};
+    return html`<div>
+      <select value=${sel} onChange=${(e) => setSel(+e.target.value)} aria-label="Case" style=${{maxWidth: '100%', marginBottom: '6px'}}>
+        ${MCASES.map((x, i) => html`<option key=${i} value=${i}>${x.label}</option>`)}</select>
+      <div class="facts" style=${{marginTop: 0, marginBottom: '6px'}}><span>t* <b>${c.tstar == null ? 'no onset' : f1(c.tstar) + ' ps'}</b></span><span>β₀ <b>${c.beta || '—'}</b></span>
+        <span>E now <b>${m.E[ff].toFixed(1)}</b> meV/atom</span><span>f_P now <b>${(100 * c.fP[ff]).toFixed(0)} %</b></span></div>
+      ${data ? html`<${Viewer} mk=${mk} ck=${ck} data=${data} f=${ff} mode=${mode} showH=${showH} theme=${theme}/>` : html`<div class="viewer sm"><p class="loading">Loading trajectory…</p></div>`}
+      <div class="legend">${leg.names.map((nm, i) => html`<span key=${nm}><i class="sw" style=${{background: col(leg.cols[i])}}></i>${nm}</span>`)}</div>
+      <${Chart} title=${'Energy (' + m.enote + ')'} x=${t} height=${150} cursor=${ff} onSeek=${onSeek} xLabel="ps (1 frame = 1000 MD steps)" yLabel="meV/atom"
+        band=${c.tstar != null ? [c.tstar, c.tstar + 3] : c.band} series=${[{y: m.E, name: c.tstar != null ? 'amber = t*' : '', color: '--c8', width: 1.2}]}/>
+      <h3 style=${{margin: '8px 0 0', fontSize: '13px'}}>Barcode: ${c.label}</h3>
+      <${Barcode} c=${c} cursor=${ff} maxH=${150} onSeek=${onSeek}/>
+    </div>`;
+  }
+
+  function SideBySide() {
+    const data = useMovies();
+    const idx = (ck) => MCASES.findIndex((x) => x.ck === ck);
+    const [a, setA] = useState(idx('R_a-h064-P1_repeat_alpha')), [b, setB] = useState(idx('R_a-h064-P1_laamps_alpha'));
+    const F = Math.max(MV[MCASES[a].mk].F, MV[MCASES[b].mk].F);
+    const [f, setF] = useState(300), [play, setPlay] = useState(false), [fps, setFps] = useState(10), [step, setStep] = useState(1);
+    const [mode, setMode] = useState('zz'), [showH, setShowH] = useState(false), [theme, setTheme] = useState(0);
+    useEffect(() => { const h = () => setTheme((x) => x + 1); window.addEventListener('pt-theme', h); return () => window.removeEventListener('pt-theme', h); }, []);
+    useEffect(() => { if (!play) return; const id = setInterval(() => setF((x) => (x + step >= F ? 0 : x + step)), 1000 / fps); return () => clearInterval(id); }, [play, fps, step, F]);
+    const seek = (x) => setF(Math.max(0, Math.min(F - 1, Math.round(x))));
+    const preset = (p, q, t) => { setA(idx(p)); setB(idx(q)); setPlay(false); setF(t); };
+    return html`<div class="card">
+      <h2>Side by side: MD movie, energy and barcode on one time axis</h2>
+      <p class="note">Each panel: the trajectory (Mg coloured by zigzag lineage or by SOAP phase), the energy, and the barcode, all following the same cursor. Click or drag on an energy plot or a barcode to jump.</p>
+      <div class="row"><span class="l">Presets</span><span class="seg" role="group" aria-label="Presets">
+        <button onClick=${() => preset('R_a-h064-P1_repeat_alpha', 'R_a-h064-P1_laamps_alpha', 300)}>cubic vs needle, α (300 ps)</button>
+        <button onClick=${() => preset('D1_B_oct2', 'D1_C1_25deg_r4.1', 230)}>D1 octahedral vs C1 4.1 Å (230 ps)</button>
+        <button onClick=${() => preset('D1_B_soap_raw', 'D1_B_oct2', 0)}>D1 SOAP vs octahedral (0 ps)</button>
+        <button onClick=${() => preset('R_a-h064-P1_repeat_alpha', 'D1_B_oct2', 230)}>switch vs nucleation-like</button></span></div>
+      <div class="player" style=${{marginTop: '8px'}}>
+        <button class="play" onClick=${() => setPlay(!play)} aria-label=${play ? 'Pause' : 'Play'}>${play ? '❚❚ pause' : '▶ play'}</button>
+        <span class="t">${f} ps</span>
+        <input class="scrub" type="range" min="0" max=${F - 1} value=${f} onInput=${(e) => setF(+e.target.value)} aria-label="Time"/>
+        <label>speed <select value=${fps} onChange=${(e) => setFps(+e.target.value)}>${[2, 5, 10, 20].map((v) => html`<option key=${v} value=${v}>${v} frames/s</option>`)}</select></label>
+        <label>step <select value=${step} onChange=${(e) => setStep(+e.target.value)}>${[1, 2, 5, 10].map((v) => html`<option key=${v} value=${v}>${v} ps</option>`)}</select></label>
+      </div>
+      <div class="row"><span class="l">Colour Mg by</span><span class="seg" role="group" aria-label="Colour mode">
+        <button aria-pressed=${mode === 'zz'} onClick=${() => setMode('zz')}>zigzag lineage</button><button aria-pressed=${mode === 'soap'} onClick=${() => setMode('soap')}>SOAP phase</button></span>
+        <label><input type="checkbox" checked=${showH} onChange=${() => setShowH(!showH)}/> H atoms (white)</label>
+        <span class="seg" role="group" aria-label="Jump to">${[[0, 'start'], [240, '240'], [255, '255'], [300, '300'], [310, '310'], [316, '316'], [400, '400']].map(([v, l]) => html`<button key=${l} onClick=${() => { setPlay(false); setF(v); }}>${l} ps</button>`)}</span></div>
+      <p class="note" style=${{marginTop: '4px'}}>${mode === 'zz' ? 'Red = atoms of a lineage lasting ≥ ϑ* (the one that sets t*); teal = phase-P atoms in short-lived lineages; grey = not in P. D1 runs to 671 ps; the cursor stops at the end of a shorter run.' : 'D1: ' + MV.d1.snote + '. Pressure runs: ' + MV.cubic.snote + '.'}</p>
+      <div class="pair2">
+        <${Panel} sel=${a} setSel=${setA} data=${data} f=${f} mode=${mode} showH=${showH} theme=${theme} onSeek=${seek}/>
+        <${Panel} sel=${b} setSel=${setB} data=${data} f=${f} mode=${mode} showH=${showH} theme=${theme} onSeek=${seek}/>
+      </div>
+    </div>`;
+  }
+
+  function Conclusions() {
+    return html`<div class="card tab"><h2>What we can tell Nalinpat</h2>
+      <ol class="concl">${meta.concl.map((c, i) => html`<li key=${i}><b>${c[0]}</b> ${c[1]}</li>`)}</ol></div>`;
+  }
+
+  function App() {
+    const [k, setK] = useState(C.findIndex((c) => c.key === 'D1_B_oct2'));
+    const groups = [...new Set(C.map((c) => c.group))];
+    const s = meta.synth;
+    return html`<div class="wrap">
+      <${Nav} here="zigzag"/>
+      <header>
+        <h1>Zigzag H₀: first results on our trajectories</h1>
+        <p class="lead">Steps 4–7 of Nalinpat's proposal (§6–7) on D1 and on the 08 pressure runs: phase complex K_t → union U_t = K_t ∪ K_t+1 → H₀ lineages → t*(ϑ) at the left end of the β₀^ϑ plateau (≥ 10 % of T). Prepared for the meeting on 4 Dec 2026.</p>
+        <div class="facts"><span>synthetic onset <b>99.5 / 100</b> (flips ≤ 10 %)</span><span>D1 (B) octahedral <b>242.5 ps</b></span>
+          <span>D1 (C1), r_P ≥ 3.45 Å <b>242.5–253.5 ps</b></span><span>cubic α <b>310.5 ps</b></span><span>needle α <b>no onset</b></span></div>
+      </header>
+      <${Conclusions}/>
+      <${SideBySide}/>
+      <div class="card">
+        <h2>Barcode explorer</h2>
+        <div class="grp">${groups.map((g) => html`<div key=${g} class="row" style=${{marginTop: 0}}><span class="l" style=${{minWidth: '190px'}}>${g}</span>
+          <span class="seg" role="group" aria-label=${g}>${C.map((c, i) => c.group === g ? html`<button key=${c.key} aria-pressed=${i === k} onClick=${() => setK(i)}>${c.label}</button>` : null)}</span></div>`)}</div>
+        <div style=${{marginTop: '12px'}}><${CaseView} c=${C[k]}/></div>
+      </div>
+      <div class="card">
+        <h2>Scorecard: the pre-registered D1 predictions (§7.8c)</h2>
+        <div class="scroll"><table class="txt">
+          <thead><tr><th>Prediction</th><th>Proposal says</th><th>Zigzag on our data</th><th></th></tr></thead>
+          <tbody>${meta.score.map((r, i) => html`<tr key=${i}><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${pill(r[3])}</td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>(C1) stability map: alignment angle θ₀ × complex cutoff r_P</h2><${Heat}/>
+          <p class="note" style=${{marginTop: '6px'}}>Final director n* = (0.34, 0.91, 0.25), S = 0.33 over the last 20 %; the angle histogram peaks at 15–20° with no clean second mode, so θ₀ is weakly defined. At 3.25 Å the aligned Mg never form a connected complex (N_max ≈ 2 % of Mg) although f_P jumps at 245–300 ps.</p></div>
+        <div class="card"><h2>Synthetic check (§7.8a)</h2>
+          <${Chart} height=${300} x=${s.p} xLabel="flip probability p per site per frame" yLabel="detected onset (frame)" ylim=${[0, 125]}
+            series=${[{y: s.tstar, name: 'zigzag t*(ϑ*)', color: '--c8', width: 2.2}, {y: s.nmax10, name: 'first frame N_max ≥ 10', color: '--c3', width: 1.6, dash: '5 4'}, {y: s.p.map(() => s.t0), name: 'planted onset', color: '--c1', width: 1, dash: '2 3'}]}/>
+          <p class="note">512 sites (8 × 8 × 8, a = 3.2 Å, r_P = 4.1 Å); a nucleus grows from frame 100; random isolated flips with probability p.</p></div>
+      </div>
+      <div class="card">
+        <h2>All cases</h2>
+        <div class="scroll"><table class="txt sum">
+          <thead><tr><th>Group</th><th>Case</th><th>t*(ϑ*) (ps)</th><th>plateau ϑ</th><th>β₀</th><th>intervals</th><th>first N_max ≥ 10</th></tr></thead>
+          <tbody>${C.map((c, i) => html`<tr key=${c.key} aria-selected=${i === k} onClick=${() => { setK(i); window.scrollTo({top: 0, behavior: 'smooth'}); }}>
+            <td>${c.group}</td><td><b>${c.label}</b></td><td>${c.tstar == null ? 'no onset' : f1(c.tstar)}</td><td>${c.plateau ? c.plateau[0] + '–' + c.plateau[1] : '—'}</td>
+            <td>${c.beta || '—'}</td><td>${c.nbars}</td><td>${c.nmax10 == null ? 'never' : c.nmax10}</td></tr>`)}</tbody>
+        </table></div>
+      </div>
+      <div class="card methods">
+        <p><b>Lineages.</b> H₀ by incremental union-find with lineage tracking (§7.6 step 2): several K_t components in one U_t component → the oldest continues, the others end at t (elder rule); a U_t component with no K_t+1 part ends at t+½; on a split the piece sharing most atoms continues, the others are born at t+1. Not yet cross-checked against an exact zigzag code (Dionysus 2 did not build here).</p>
+        <p><b>Measure.</b> t*(ϑ) = min birth of bars with length ≥ ϑ; β₀^ϑ = their number; ϑ* = left end of the longest run of constant β₀^ϑ > 0, required to span ≥ 10 % of T (§7.7). Half-integer births = born between frames.</p>
+        <p><b>Labels.</b> D1: cn_H, n_trans and SOAP distances from <code>06_d1_check</code>; C1 directors from Mg–Mg chain bonds &lt; 3.25 Å among hydride Mg. Pressure runs: 09 SOAP classifier (single-frame labels at 700 K).</p>
+        <p><b>Caveats.</b> One seed per condition. C1 is retrospective (final director). The pressure runs are RK's unpublished runs; agree with RK before sharing. Deck: <code>10_zigzag/zigzag_first_results.pptx</code>.</p>
+      </div>
+      <footer>Built ${meta.built}. Source: <code>10_zigzag/</code>; edit <code>dashboard/build_zigzag.py</code> to update.</footer>
+    </div>`;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+})();
+</script>
+</body></html>

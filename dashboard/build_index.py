@@ -32,6 +32,9 @@ FOLDERS = [
     ["09", "soap_phase", "open", "SOAP phase classifier (thermal references) + MD movies of all 8 pressure runs (27 Nov)",
      "All 8 pressure runs labelled. Only the cubic a-h064 1 bar repeat forms α-MgH₂ (20 % of Mg, + γ 9 %); six needle cells keep a disordered hydride; at 10⁴ bar the ordered hydride is β/γ-like (4–8 %).",
      "09_soap_phase/"],
+    ["10", "zigzag", "open", "Nalinpat's zigzag-H₀ pipeline (steps 4–7) on D1 and the pressure runs (3 Dec)",
+     "Synthetic onset recovered (99.5 vs 100). D1: (A) holds; (B) SOAP 9.5 ps vs octahedral 242.5 ps; (C1) fails at r_P 3.25 Å, gives 242.5–253.5 ps for r_P ≥ 3.45 Å. Cubic α onset 310.5 ps; no onset in the other 7 runs.",
+     "10_zigzag/"],
 ]
 
 PAGES = [
@@ -40,6 +43,7 @@ PAGES = [
     ["pressure", "Pressure tests", "08: 8 runs at H/Mg 1.0 (512 Mg, 700 K): energy, box aspect, octahedral / crystalline fractions vs time, snapshot viewer, 700 K reference values."],
     ["movie", "MD movie a-h064", "09: the four a-h064 runs (1 bar ×2, 100, 10⁴ bar); pick any two to play side by side, Mg coloured by SOAP phase or geometric labels."],
     ["movie-d", "MD movie d-h064", "09: the same for the four d-h064 runs, with a table of SOAP phase fractions for all 8 runs."],
+    ["zigzag", "Zigzag H₀", "10: conclusions for Nalinpat; MD movie + energy + barcode side by side on one time axis (D1, cubic, needle); barcode explorer for 19 cases (D1 state maps A/B/C, α and crystalline Mg in the pressure runs), scorecard of the D1 predictions, C1 stability map."],
     ["proposal", "Proposal tracker", "Nalinpat's zigzag-PH proposal: our requests and their status, corrections to send, D1 predictions vs data."],
 ]
 
@@ -54,7 +58,8 @@ FINDINGS = [
 ]
 
 NEXT = [
-    ["1c", "State-map labels (A) and (C) as extxyz columns for Nalinpat", "todo"],
+    ["10", "Meeting with Nalinpat 4 Dec 13:00: r_P for (C), label for (B), exact zigzag cross-check (Dionysus / fzz), D2 design", "open"],
+    ["1c", "State-map labels (A) and (C) as extxyz columns for Nalinpat (computed in 10_zigzag; export still to do)", "open"],
     ["1d", "D1 MTK restart: largely answered by 08 (elongation is path-dependent at fixed settings); keep only as a check", "open"],
     ["ref", "Reference runs to calibrate CNA and the octahedral test: done at 700 K (08, 22-md-only); 650 K still missing for D1/05", "open"],
     ["08", "3–5 seeds of a-h064 at 1 bar: how often does the cubic, ordered path occur? (~25 GPU-h each, ask RK)", "todo"],
@@ -62,15 +67,17 @@ NEXT = [
     ["D2", "Pilot of runs from a metastable start (hcp Mg + H, x = 0.1–0.4, 700 K, ≥ 512 Mg) on the LANTA gpu partition", "todo"],
     ["Mano", "Plain-MD input, start-structure recipe, full-rate dump access", "open"],
     ["05", "Extend size-3 runs at H/Mg 0.5 and 1.0 until the energy stops drifting", "todo"],
+    ["D3", "49_d3md: a/d-h064 at 700 K, 1 bar, MACE + D3(zero) to 400 ps. Chain extended 3 Dec (12 chunks, lt200205, gpu-limited); ~5 more days of run time. Then label with 08/09 tools and run the zigzag on them", "run"],
 ]
 
 LANTA = {
-    "date": "27 Nov 2026",
+    "date": "3 Dec 2026, 18:15",
     "lines": [
-        "RK's pressure tests (0-test-pressures, 6 runs at 1, 100, 10⁴ bar) finished 18 Nov; 10⁶ bar not run. No kkaewkwa jobs queued.",
-        "Last job: 6476326 (MACE energy re-scoring of the 12 runs, lt200205, 1 × A100, 17 min 44 s, 26 Oct).",
-        "Dashboard redeployed 27 Nov (pages /pressure, /movie, /movie-d); Cloudflare Access still off.",
-        "New jobs go to the gpu partition (gpu-limited was full: 141/141 nodes, about 1,470 jobs pending).",
+        "49_d3md chunk 6 running on gpu (jobs 6743366, 6743376, lt200205, started 17:54); chunk 7 queued on gpu-limited behind it (6754569, 6754570).",
+        "Chain extended from 6 to 12 chunks (~40 ps per 24 h chunk) to reach 400 ps; at 205 / 210 ps now. pv911007 is out of SHr (5.94 left), so the runs now charge lt200205 (4,390 SHr left; ~60 SHr needed).",
+        "a-h064 + D3 is a needle (18.5 × 38.9 × 19.3 Å); d-h064 + D3 stays near cubic (22.4 × 26.7 × 23.0 Å).",
+        "Queues: gpu 77 pending, gpu-limited 821 pending. RK: no new files in 48-Hconc-nucleate, no jobs queued.",
+        "Dashboard: /zigzag with side-by-side MD movie, energy and barcode, plus conclusions (3 Dec). Cloudflare Access still off.",
     ],
 }
 

@@ -35,7 +35,9 @@ REQUESTS = [
      "SOAP 'hcp' ≠ crystalline (0 % CNA-crystalline at 100–150 ps); metal crystallises at 165–185 ps; at 245–300 ps the hydride's octahedral order doubles while the metal loses CNA order. Per-atom columns delivered in soap.2.md.064.diff.struct.extxyz.",
      "06_d1_check/README.md §1b; /d1"],
     ["1c", "Per-atom labels for state maps (A) composition and (C) chain director", "Keerati", "open", "",
-     "(A): cn_h is already in the struct.extxyz. (C): local director from Mg–Mg chain bonds below 3.25 Å still to compute.", "—"],
+     "(A): cn_h is in the struct.extxyz. (C1) directors computed in 10_zigzag/director.py (d1_dir.npz); export as extxyz columns still to do.", "10_zigzag/"],
+    ["zz", "First zigzag-H₀ run: synthetic check, D1 predictions A/B/C, pressure runs", "Keerati", "done", "3 Dec",
+     "Union-find lineages (not yet exact zigzag). See /zigzag and the deck 10_zigzag/zigzag_first_results.pptx; to discuss on 4 Dec.", "10_zigzag/README.md"],
     ["1d", "Is the twofold box stretch along x real? Restart from about frame 50 with an MTK barostat", "Keerati", "todo", "",
      "D1 used Nosé–Hoover, not Berendsen. In the parent project the gen3_dis runs elongate under both LAMMPS NH and ASE Berendsen (PROGRESS_UPDATE, 17 Nov), so the stretch is probably not a barostat artefact. A D1-specific test is still open.",
      "Hydrogen_Storage-/PROGRESS_UPDATE.md"],
@@ -60,11 +62,11 @@ CORRECTIONS = [
 
 PREDICTIONS = [
     ["(A) composition", "One lineage born at t = 0 and surviving to T; no induction",
-     "Consistent: the H-rich domain spans the box from step 0 (02), and the hydride fraction by H count is flat at 0.49–0.50 from 0 ps (06).", "ok"],
+     "Zigzag (10): one lineage 0–671 ps, β₀ = 1 from ϑ = 2, same at r_P ± 0.2 Å. As predicted.", "ok"],
     ["(B) local order", "First long-lived lineage at 8–15k steps; growth with no quiet period",
-     "Depends on the label. With SOAP: yes (12k). With the octahedral test: 5 % already at 0 ps, flat to 245 ps, then it doubles. The prediction should name the label.", "flag"],
+     "Zigzag (10): SOAP label t* = 9.5 ps (as predicted); octahedral label t* = 242.5 ps after ~10 transient clusters. The prediction must name the label.", "flag"],
     ["(C) orientation", "Many short bars for about 200k steps, then one lineage born at 245–270k that survives",
-     "Timing matches S > 0.1 at 267k (03). The event also changes local order (B) and the metal, so (C) may not be the only state map with a late plateau.", "flag"],
+     "Zigzag (10): no onset at r_P 3.25 Å; t* = 242.5–253.5 ps for θ₀ ≥ 25°, r_P ≥ 3.45 Å. Octahedral (B) also has a late survivor, so (C) is not the only one.", "flag"],
 ]
 
 QUESTIONS_MANO = [
