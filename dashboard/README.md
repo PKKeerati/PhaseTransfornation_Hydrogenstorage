@@ -25,3 +25,4 @@ Access: enable Cloudflare Access on the Worker (see `site/wrangler.jsonc`). Chec
 - 2026-11-27 deploy, Version ID 8015c2b7-0c96-475d-a8a8-cb3b0251391e (new pages /pressure, /movie, /movie-d; overview updated). Access still NOT enabled (HTTP 200); user asked to deploy anyway.
 - 2026-12-03 deploy, Version ID 6338b105-c827-46dc-8180-77442fca1705 (new page /zigzag; overview and proposal tracker updated; nav link). Access still NOT enabled (HTTP 200); user asked to update the dashboard.
 - 2026-12-03 deploy, Version ID 9378a497-638b-4c97-916f-c76d9c29a3ff (/zigzag: side-by-side MD movie + energy + barcode, conclusions; page 15.5 MB). Access still NOT enabled.
+- 2026-12-03 18:20 deploy, Version ID bf41537f-e01f-4f48-b384-855c58a35012 (overview progress update: D3 chain, LANTA snapshot). Access still NOT enabled.
