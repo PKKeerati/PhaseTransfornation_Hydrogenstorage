@@ -13,7 +13,7 @@
 <script>
 (() => {
   const {html, Nav, meta} = PT;
-  const LABEL = {done: 'done', open: 'in progress', todo: 'to do'};
+  const LABEL = {done: 'done', open: 'in progress', todo: 'to do', run: 'running'};
   const pill = (s) => html`<span class=${'pill ' + s}>${LABEL[s] || s}</span>`;
   const TAB = ['--c8', '--c7', '--c6', '--c2', '--c3', '--c4'];
 
